@@ -1,0 +1,102 @@
+# نبع — تطبيق فرز مواقع الحفر
+
+> الاسم: **نبع** — `nabaa` في الحزمة، و`com.nabaa.app` كمعرّف. لو تغيّر الاسم لاحقًا، فـ`scripts/rename.mjs` يغيّره في كل المواضع دفعة واحدة؛ قائمة المواضع في آخر هذا الملف.
+
+تطبيق أندرويد يساعد على **فرز** مواقع حفر آبار المياه الجوفية في شمال اليمن، لا على تحديد بئر.
+
+الوعد الصادق الذي بُني عليه التطبيق: «هذه أفضل 3–5 مواقع في نطاق 1–3 كم، بدرجة ثقة محددة، ومعها أسبابها، وهذا ما ينقصها».
+أما «احفر هنا وسجد الماء» فوعد كاذب ومكلف ومضر.
+
+## ما هو
+
+- يقسّم شمال اليمن إلى **أربعة أنظمة هيدروجيولوجية** لا أربع محافظات: المرتفعات البركانية، السهل الساحلي (تهامة)، الهضبة الشرقية وأودية الأطراف الصحراوية، والأحواض المغلقة داخل المرتفعات. لكل نظام ما تبحث عنه، وبأي جهاز، وبأي عمق.
+- يرتّب المواقع داخل منطقة صغيرة، ويعرض **الثقة والأسباب**، لا درجة مجردة.
+- يعرض طبقة **«لا تحفر هنا»**: الهبوط الأرضي الناتج عن الضخ، وهو أعلى قيمة من الترشيح نفسه.
+- يعمل **دون شبكة**: الطبقات المشتقة تُحسب مرة على الخادم وتُشحن صغيرة، والهاتف يعرض ويحسب ويسجّل.
+
+## ما لا يعد به
+
+- لا يقول «احفر هنا»، ولا يضمن وجود ماء.
+- لا يعد بعمق ماء، ولا بتكلفة حفر، ولا برسوم ترخيص أو مدته.
+- لا يعطي درجة في منطقة لا توجد فيها بيانات أساسية: الفراغ يظهر فراغًا.
+- لا يغني عن القياس الجيوفيزيائي الأرضي (VES) ولا عن بئر اختباري. الهاتف لا يقيس المقاومية ولا يحفر.
+- لا يعرض «عمر الخزان المتبقي» بلا ذكر السيناريو الذي بُني عليه الرقم.
+
+## الحالة: نسخة 0 (هيكل)
+
+ما يعمل اليوم: هيكل التطبيق، التوجيه، واجهة عربية RTL، التوكنز، شاشتان (اختيار موقع، المصادر)، قواعد الثقة في `src/domain/confidence.ts` مع اختباراتها، وربط Capacitor.
+
+ما لا يعمل بعد ويظهر على الشاشة أنه لا يعمل: بلاطات الخريطة، الطبقة الجيولوجية، شبكة الأولوية 250 م، طبقة الهبوط، حساب الدرجة، تسجيل موقع، تصدير GeoJSON. هذه هي issues المرحلة الأولى في `issues/phase-1.md`.
+
+## التشغيل
+
+```bash
+npm ci
+npm run dev            # http://localhost:3000
+npm run typecheck      # tsc --noEmit
+npm run lint           # eslint
+npm run format:check   # prettier
+npm run test:unit      # vitest
+npm run test:e2e       # playwright (يحتاج npx playwright install chromium مرة واحدة)
+npm run build          # فحص الأنواع ثم حزمة الإنتاج
+```
+
+## بناء APK
+
+```bash
+npm run build:android  # vite build ثم cap sync android
+cd android && ./gradlew assembleDebug
+```
+
+المخرج: `android/app/build/outputs/apk/debug/app-debug.apk`. بناء Gradle يحتاج JDK 21 وAndroid SDK (compileSdk 36) على الجهاز أو في CI؛ لم يُنفَّذ في بيئة إعداد هذا المستودع.
+
+## البنية
+
+| المسار                 | ما فيه                                                         |
+| ---------------------- | -------------------------------------------------------------- |
+| `src/app/`             | الهيكل، التوجيه بالـhash، جدول المسارات                        |
+| `src/features/<area>/` | شاشة لكل مجال                                                  |
+| `src/domain/`          | القواعد الصرفة (الثقة، وفيما بعد الدرجة والحساب) مع اختباراتها |
+| `src/i18n/`            | النص العربي                                                    |
+| `src/styles/`          | التوكنز والأساس                                                |
+| `docs/`                | الورقة المرجعية والمعمارية                                     |
+| `issues/`              | نصوص المرحلة الأولى                                            |
+| `android/`             | مشروع Capacitor المُولَّد، مُلتزَم في المستودع                      |
+
+## قرارات الستاك
+
+Vite + React 19 + TypeScript (strict) + Capacitor Android، عربي RTL من البداية، PWA/Workbox للعمل دون شبكة، Vitest للوحدات، Playwright للرحلات، ESLint + Prettier، npm بقفل واحد، توجيه بالـhash، وهدف بناء يفهمه WebView القديم. نفس ستاك `qayyed-web`.
+
+## تغيير الاسم
+
+الاسم الحالي: `nabaa` في الحزمة، و«نبع» على الشاشة، و`com.nabaa.app` كمعرّف. لو تغيّر الاسم مرة أخرى، فالسكربت يغيّر الثلاثة معًا في ملف واحد من المصدر ويترك النصوص التي تذكر المياه الجوفية كموضوع (يحتاج تعديل ثوابت `PLACEHOLDER_*` في أعلى السكربت قبل تشغيله).
+
+```bash
+node scripts/rename.mjs --name mawrid --name-ar مورد --app-id com.mawrid.app
+```
+
+المواضع التي يلمسها السكربت:
+
+| الملف                                          | ما فيه الاسم                                      |
+| ---------------------------------------------- | ------------------------------------------------- |
+| `package.json`                                 | `name`                                            |
+| `package-lock.json`                            | `name` في الجذر وفي `packages[""]`                |
+| `capacitor.config.ts`                          | `appId`, `appName`                                |
+| `vite.config.ts`                               | `manifest.name`, `short_name`                     |
+| `index.html`                                   | `<title>`, `apple-mobile-web-app-title`           |
+| `public/favicon.svg`                           | `aria-label`                                      |
+| `src/i18n/ar.ts`                               | `appName`                                         |
+| `README.md`, `docs/ARCHITECTURE.md`, `issues/` | عنوان المستندات                                   |
+| `android/app/build.gradle`                     | `namespace`, `applicationId`                      |
+| `android/app/src/main/res/values/strings.xml`  | `app_name`, `title_activity_main`, `package_name` |
+| `android/app/src/main/java/<appId as a path>/` | مسار مجلد الحزمة و`MainActivity.java`             |
+
+## English
+
+An Android app (Vite + React 19 + TypeScript + Capacitor) that helps people in northern Yemen **rank** candidate groundwater well sites inside a small area, with an explicit confidence level and the reasons behind it. It never says "drill here", never promises water, depth, cost or licence fees, and shows a gap as a gap when the underlying data does not exist.
+
+It splits the north into four hydrogeological systems (volcanic highlands, Tihama coastal plain, eastern plateau and desert-margin wadis, and closed basins inside the highlands) because the target, the method and the risk differ in each. It also ships a "do not drill here" subsidence layer, which is worth more than the ranking.
+
+Phase 0 is a skeleton: the shell, Arabic RTL, the confidence rules and their tests, and the Capacitor wiring. Map tiles, the geological layer, the 250 m priority grid, scoring, site recording and GeoJSON export are open issues in `issues/phase-1.md`.
+
+The app name is a placeholder; `node scripts/rename.mjs` renames it everywhere in one pass.

@@ -1,0 +1,46 @@
+.sources__title {
+  margin: 0 0 6px;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.sources__lead {
+  margin: 0 0 18px;
+  color: var(--mw-ink-muted);
+  font-size: 0.95rem;
+}
+
+.sources__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.sources__table caption {
+  text-align: start;
+  color: var(--mw-ink-muted);
+  font-size: 0.78rem;
+  padding-bottom: 8px;
+}
+
+.sources__table th,
+.sources__table td {
+  text-align: start;
+  vertical-align: top;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--mw-line);
+}
+
+.sources__table th {
+  font-weight: 700;
+  color: var(--mw-ink-muted);
+  white-space: nowrap;
+}
+
+.sources__date {
+  white-space: nowrap;
+}
+
+.sources__gap {
+  color: var(--mw-warn);
+}

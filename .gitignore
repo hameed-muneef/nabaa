@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dev-dist/
+.env
+.env.*
+*.local
+.DS_Store
+
+# Capacitor writes these into the committed android/ project
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+.idea/
+*.iml
