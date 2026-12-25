@@ -33,6 +33,7 @@ PAYLOAD_KEYS = (
     "wellsReference",
     "calibration",
     "calibrationContext",
+    "samplingHistory",
     "subsidence",
     "permitNotice",
     "sample",
@@ -57,7 +58,7 @@ def checksum_of(payload: dict[str, Any]) -> str:
 
 
 # حقول اختيارية: غيابها لا يفسد الحزمة، وحضورها يأخذ موضعه في الترتيب نفسه.
-OPTIONAL_KEYS = ("coverage", "wellsReference", "calibrationContext")
+OPTIONAL_KEYS = ("coverage", "wellsReference", "calibrationContext", "samplingHistory")
 
 
 def build_package(payload: dict[str, Any]) -> dict[str, Any]:

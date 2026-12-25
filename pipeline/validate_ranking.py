@@ -152,6 +152,7 @@ def main() -> int:
     parser.add_argument("--wells", required=True)
     parser.add_argument("--out", required=True, help="مجلد حفظ نتائج التشغيل")
     parser.add_argument("--label", default=None, help="وسم التشغيل، مثل before-alluvium")
+    parser.add_argument("--note", default=None, help="ملاحظة تُحفظ مع السجل، للمقارنة بين تشغيلين")
     args = parser.parse_args()
 
     package = json.load(open(args.package, encoding="utf-8"))
@@ -182,6 +183,7 @@ def main() -> int:
     record = {
         "ran_at": ran_at,
         "label": args.label,
+        "note": args.note,
         "package_checksum": package["checksum"],
         "package_region": payload["regionId"],
         "git_head": git_head(),
@@ -208,6 +210,7 @@ def main() -> int:
             f"python3 pipeline/validate_ranking.py --package {args.package} "
             f"--wells {args.wells} --out {args.out}"
             + (f" --label {args.label}" if args.label else "")
+            + (f' --note "{args.note}"' if args.note else "")
         ),
     }
 
