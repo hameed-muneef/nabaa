@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 
 import { hrefFor } from '../../app/router';
+import { KnownWellsPanel } from './KnownWellsPanel';
 import { createSavedSites } from '../../data/saved-sites';
 import { SYSTEM_LABELS } from '../../data/package-format';
 import { useDemoPackage } from '../../data/use-package';
@@ -104,6 +105,15 @@ export function AssessmentScreen({ query }: AssessmentScreenProps) {
         </div>
       ) : null}
 
+      <div className="scale-note" role="note">
+        <h2 className="scale-note__title">{ar.assessment.scaleTitle}</h2>
+        <p className="scale-note__body">
+          {ar.assessment.scaleBody(
+            Math.round(state.pkg.payload.grid.cellSizeDeg * 110574),
+          )}
+        </p>
+      </div>
+
       <p className="assess__meta">
         {ar.assessment.searchedCells(result.searchedCells)}
         {result.excludedByMask > 0 ? ` ${ar.assessment.excludedByMask(result.excludedByMask)}` : ''}
@@ -160,6 +170,8 @@ export function AssessmentScreen({ query }: AssessmentScreenProps) {
           ))}
         </ol>
       )}
+
+      <KnownWellsPanel pkg={state.pkg} point={point} />
 
       <details className="card report">
         <summary className="card__title">{ar.assessment.report}</summary>

@@ -1,3 +1,6 @@
+/** أرقام بفواصل الآلاف، كي تُقرأ 1,000 لا 1000. */
+const fmt = (value: number) => value.toLocaleString('en-US');
+
 export const ar = {
   appName: 'نبع',
   tagline: 'فرز أولي لمواقع حفر آبار المياه الجوفية في شمال اليمن',
@@ -97,6 +100,35 @@ export const ar = {
     refusedNoBaseline: 'لا يمكن إعطاء درجة',
     refusedNoLayer: 'بيانات أساسية ناقصة',
     backToMap: 'اختر نقطة أخرى',
+    scaleTitle: 'مقياس هذه النتيجة',
+    scaleBody: (cellM: number) =>
+      `النتيجة لمنطقة لا لنقطة: الخلية نحو ${cellM} م، ومصادرها تتراوح بين تضاريس 30 م، وهبوط مقيس 640 م، وأمطار 5.6 كم، وجيولوجيا 1:3,750,000. فما تقوله يصف جوارًا بمساحة بضع مئات من الأمتار، ولا يحكم على بئر بعينه.`,
+  },
+
+  knownWells: {
+    title: 'آبار معروفة قربك',
+    lead: 'سجلات حقيقية، لا توقع. تُعرض كما هي مع مصدرها، ولا يدخل شيء منها في حساب الدرجة.',
+    loading: 'جارٍ قراءة السجلات القريبة…',
+    unavailable: 'لم نتمكن من قراءة السجلات الميدانية الآن. ما يظهر هنا من الحزمة وحدها.',
+    distance: 'المسافة',
+    outcome: 'النتيجة',
+    depth: 'عمق الحفر',
+    provenance: 'المصدر',
+    unreviewed: 'بلاغ غير مراجع',
+    noRecords: 'لا سجلات ميدانية داخل 5 كم من هذه النقطة. لا نقول شيئًا عن العمق هنا.',
+    statementSeparated: (total: number, deepestDry: number, dryCount: number, shallowestSuccess: number, successCount: number) =>
+      `في هذه البقعة ${total} سجلات: كل بئر توقف عند ${fmt(deepestDry)} م أو أقل كان جافًا (${dryCount})، وكل بئر بلغ ${fmt(shallowestSuccess)} م أو أكثر أنتج ماءً (${successCount}). هذه حقيقة عن آبار حُفرت هنا، وليست توقعًا لبئر جديد.`,
+    statementMixed: (deepestDry: number, shallowestSuccess: number) =>
+      `السجلات المحلية لا تفصل بعمق واحد: أعمق بئر جاف ${fmt(deepestDry)} م، وأقل بئر ناجح ${fmt(shallowestSuccess)} م.`,
+    statementOneSided: (total: number, outcome: string) =>
+      `في هذه البقعة ${total} سجلات بعمق، وكلها ${outcome}، فلا تقول شيئًا عن الفرق بين النجاح والجفاف.`,
+    referenceTitle: 'السجل الوطني للآبار',
+    referenceKnown: (depth: number, distance: string, year: string) =>
+      `أقرب بئر بمنسوب مسجَّل: على ${distance}، منسوب الماء ${fmt(depth)} م. سجل ${year}، وموقعه غير موثّق بمسح ميداني.`,
+    referenceUnknown: (distance: string | null) =>
+      distance === null
+        ? 'لا نعرف عمق الماء هنا: لا يوجد سجل بمنسوب في الطبقة المرجعية.'
+        : `لا نعرف عمق الماء هنا: أقرب سجل بمنسوب على ${distance}، وهذه مسافة لا يُنقل فيها رقم.`,
   },
 
   sources: {

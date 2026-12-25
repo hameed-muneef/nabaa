@@ -94,6 +94,9 @@ class FileStore:
         self._write(data)
         return contribution
 
+    def all(self) -> list[Contribution]:
+        return [Contribution(**row) for row in self._read()["contributions"]]
+
     def get(self, contribution_id: int) -> Contribution | None:
         for row in self._read()["contributions"]:
             if row["id"] == contribution_id:

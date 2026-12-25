@@ -195,3 +195,80 @@
   font-size: 0.82rem;
   color: var(--mw-ink-muted);
 }
+
+.scale-note {
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.9rem;
+  border-inline-start: 4px solid var(--accent, #3d6b52);
+  background: rgba(61, 107, 82, 0.07);
+  border-radius: 6px;
+}
+
+.scale-note__title {
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+}
+
+.scale-note__body {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+
+.known-wells {
+  margin: 1.25rem 0;
+  padding: 0.9rem;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 8px;
+}
+
+.known-wells__title {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+
+.known-wells__lead,
+.known-wells__muted {
+  margin: 0 0 0.6rem;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.known-wells__statement {
+  margin: 0.5rem 0 0.75rem;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  font-weight: 600;
+}
+
+.known-wells__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.known-wells__table th,
+.known-wells__table td {
+  padding: 0.3rem 0.35rem;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  text-align: start;
+  vertical-align: top;
+}
+
+.known-wells__prov {
+  font-size: 0.78rem;
+  opacity: 0.8;
+}
+
+.known-wells__reference {
+  margin-top: 0.9rem;
+}
+
+.known-wells__subtitle {
+  margin: 0 0 0.3rem;
+  font-size: 0.9rem;
+}
+
+.known-wells__unknown {
+  font-weight: 600;
+}

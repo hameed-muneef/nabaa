@@ -122,6 +122,53 @@ class VerifyIn(BaseModel):
     note: str | None = None
 
 
+def _metres(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """مسافة دائرية عظمى بين نقطتين، بالمتر."""
+    import math
+
+    dlat = math.radians(lat2 - lat1)
+    dlon = math.radians(lon2 - lon1)
+    h = math.sin(dlat / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2) ** 2
+    return 2 * 6_371_008.8 * math.asin(min(1.0, math.sqrt(h)))
+
+
+@app.get("/api/v1/wells/nearby")
+def wells_nearby(lat: float, lon: float, radius_km: float = 5.0, limit: int = 20) -> dict:
+    """سجلات ميدانية قريبة من نقطة، بالمسافة. حقائق من ملفنا، لا توقع.
+
+    لا يُعاد أي حكم على المكان: تُعاد السجلات كما هي مع مصدرها وحالتها، والتطبيق
+    يقول ما تقوله السجلات المحلية ولا يستنتج عمقًا.
+    """
+    radius_m = max(0.0, min(radius_km, 50.0)) * 1000
+    rows = []
+    for contribution in wells_module.store().all():
+        distance = _metres(lat, lon, contribution.lat, contribution.lon)
+        if distance > radius_m:
+            continue
+        rows.append(
+            {
+                "id": contribution.id,
+                "lat": contribution.lat,
+                "lon": contribution.lon,
+                "outcome": contribution.claimed_outcome,
+                "depth_m": contribution.depth_m,
+                "drilled_on": contribution.drilled_on,
+                "elevation_m": contribution.elevation_m,
+                "source": contribution.source,
+                "coordinate_type": contribution.coordinate_type,
+                "status": contribution.status,
+                "distance_m": round(distance, 1),
+            }
+        )
+    rows.sort(key=lambda row: row["distance_m"])
+    return {
+        "radius_km": radius_km,
+        "count": len(rows),
+        "records": rows[: max(1, min(limit, 50))],
+        "note": "سجلات ميدانية غير مراجعة حتى تُراجع. تُعرض كما هي، ولا تُستخدم لحساب أي درجة.",
+    }
+
+
 @app.post("/api/v1/wells/contribute", status_code=201)
 def contribute(payload: ContributionIn) -> dict:
     if payload.claimed_outcome not in wells_module.OUTCOMES:
