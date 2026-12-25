@@ -186,3 +186,28 @@
 }
 
 .map__attribution { margin: 0.35rem 0 0; font-size: 0.68rem; opacity: 0.7; direction: ltr; text-align: start; }
+
+.layers__lead {
+  margin: 0 0 0.6rem;
+  font-size: 0.85rem;
+  color: var(--muted, #5b5b5b);
+}
+
+.layers__group {
+  list-style: none;
+  margin: 0 0 0.9rem;
+}
+
+.layers__group-title {
+  margin: 0 0 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--accent, #1f618d);
+}
+
+.layers__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

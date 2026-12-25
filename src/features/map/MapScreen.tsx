@@ -6,7 +6,9 @@ import { hrefFor } from '../../app/router';
 import { fetchNearbyFieldRecords } from '../../data/known-wells';
 import { cellOf, findLayer, packageCovers, valueAt, type GeoPoint } from '../../data/package-format';
 import { useDemoPackage } from '../../data/use-package';
-import { LAYER_COPY, MAP_COPY } from '../../i18n/map-copy';
+import { LAYER_COPY, MAP_COPY, type LayerGroup } from '../../i18n/map-copy';
+
+const MAP_GROUPS: readonly LayerGroup[] = ['answer', 'context', 'density', 'limits'];
 import { ar } from '../../i18n/ar';
 import { parseCoordinate } from '../../lib/arabic-digits';
 import { COVERAGE } from '../../domain/coverage';
@@ -99,12 +101,12 @@ export function MapScreen() {
   const [visible, setVisible] = useState<Record<string, boolean>>({
     surface: true,
     geology: false,
-    structure: true,
+    structure: false,
     drainage: false,
     'drainage-density': false,
     'lineament-density-s1': false,
     'lineament-density-s2': false,
-    subsidence: true,
+    subsidence: false,
     slope: false,
     coverage: true,
     wells: true,
@@ -635,37 +637,49 @@ export function MapScreen() {
 
       <div className="card layers">
         <h2 className="card__title">{MAP_COPY.layers}</h2>
+        <p className="layers__lead">{MAP_COPY.groupsLead}</p>
         <ul className="layers__list">
-          {LAYER_COPY.map((layer) => {
-            const disabled = Boolean(layer.unavailableReason);
-            const on = visible[layer.id] ?? false;
+          {MAP_GROUPS.map((group) => {
+            const items = LAYER_COPY.filter((layer) => layer.group === group);
+            if (items.length === 0) return null;
             return (
-              <li key={layer.id} className="layers__item">
-                <label className="layers__toggle">
-                  <input
-                    type="checkbox"
-                    checked={!disabled && on}
-                    disabled={disabled}
-                    onChange={() => setVisible((current) => ({ ...current, [layer.id]: !on }))}
-                  />
-                  <span className="layers__name">{layer.label}</span>
-                  {disabled ? <span className="layers__badge">{MAP_COPY.unavailable}</span> : null}
-                </label>
-                <p className="layers__legend">
-                  {disabled ? layer.unavailableReason : layer.legend}
-                  {!disabled && layer.id === 'surface' && !calibrated
-                    ? ' الثقة منخفضة ولا معايرة على آبار معروفة النتيجة، فالسطح مُخفَّف ولا يُقرأ كدرجة جدوى.'
-                    : null}
-                  {!disabled && layer.id === 'slope' && slopeBreakText
-                    ? ` فواصل الفئات: ${slopeBreakText}.`
-                    : null}
-                </p>
-                <p className="layers__source">
-                  <span>{layer.source}</span>
-                  <span className="layers__scale">
-                    {layer.id === 'coverage' ? coverageScale : layer.scale}
-                  </span>
-                </p>
+              <li key={group} className="layers__group">
+                <p className="layers__group-title">{MAP_COPY.groups[group]}</p>
+                <ul className="layers__list">
+                  {items.map((layer) => {
+                    const disabled = Boolean(layer.unavailableReason);
+                    const on = visible[layer.id] ?? false;
+                    return (
+                      <li key={layer.id} className="layers__item">
+                        <label className="layers__toggle">
+                          <input
+                            type="checkbox"
+                            checked={!disabled && on}
+                            disabled={disabled}
+                            onChange={() => setVisible((current) => ({ ...current, [layer.id]: !on }))}
+                          />
+                          <span className="layers__name">{layer.label}</span>
+                          {disabled ? <span className="layers__badge">{MAP_COPY.unavailable}</span> : null}
+                        </label>
+                        <p className="layers__legend">
+                          {disabled ? layer.unavailableReason : layer.legend}
+                          {!disabled && layer.id === 'surface' && !calibrated
+                            ? ' الثقة منخفضة ولا معايرة على آبار معروفة النتيجة، فالسطح مُخفَّف ولا يُقرأ كدرجة جدوى.'
+                            : null}
+                          {!disabled && layer.id === 'slope' && slopeBreakText
+                            ? ` فواصل الفئات: ${slopeBreakText}.`
+                            : null}
+                        </p>
+                        <p className="layers__source">
+                          <span>{layer.source}</span>
+                          <span className="layers__scale">
+                            {layer.id === 'coverage' ? coverageScale : layer.scale}
+                          </span>
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
               </li>
             );
           })}

@@ -20,10 +20,20 @@ export const MAP_COPY = {
   offlineNote: 'بلا شبكة تختفي صور الخريطة الأساس، وتبقى الطبقات المحسوبة والآبار والنطاق، فالعمل يستمر.',
   surfaceNote: (cellM: number) => `سطح الأولوية محسوب مسبقًا على شبكة ${cellM} م، ويُعرض كصورة لا يُعاد حسابه على الهاتف.`,
   tapHint: 'المس الخريطة لاختيار نقطة.',
+  groupsLead: 'ثلاث طبقات تجيب على السؤال: سطح الفرز، والآبار، والنطاق. وما بعدها سياق وقيد، مطفأ حتى تحتاجه.',
+  groups: {
+    answer: 'ما يجيب على السؤال',
+    context: 'سياق يفسّر الشكل',
+    density: 'كثافات مكانية (لا تدخل الدرجة)',
+    limits: 'قيود وموانع ومراجع',
+  },
 } as const;
+
+export type LayerGroup = 'answer' | 'context' | 'density' | 'limits';
 
 export interface MapLayerCopy {
   readonly id: string;
+  readonly group: LayerGroup;
   readonly label: string;
   readonly legend: string;
   readonly source: string;
@@ -34,13 +44,31 @@ export interface MapLayerCopy {
 export const LAYER_COPY: readonly MapLayerCopy[] = [
   {
     id: 'surface',
+    group: 'answer',
     label: 'سطح الفرز الأولي (ليس درجة جدوى)',
     legend: 'تدرّج من الرملي (منخفض) إلى الأخضر المزرق (مرتفع) على مدى القيم الفعلي 45–57 لا على 0–100، والخلية المحجوبة تُترك شفافة.',
     source: 'تركيب مرجَّح من الطبقات أدناه، بأوزان يضعها الخبير',
     scale: 'خلية 166 م',
   },
   {
+    id: 'wells',
+    group: 'answer',
+    label: 'الآبار الميدانية',
+    legend: 'أخضر ناجح، أحمر جاف، برتقالي جفت موسميًا، رمادي مهجور، أزرق بانتظار المراجعة.',
+    source: 'بلاغات ميدانية، تمر بمراجعة مشرف',
+    scale: 'موقع بلا دقة مسح معلنة',
+  },
+  {
+    id: 'coverage',
+    group: 'answer',
+    label: 'نطاق العمل',
+    legend: 'حدود المنطقة التي نحسب فيها فقط. الحد المعلن 15.65–16.00 شمالًا، والبيانات تقع داخله على حواف خلايا كاملة.',
+    source: 'نطاق المشروع مقصوصًا على الحزمة',
+    scale: '⁦15.65–15.998689⁩ شمالًا، ⁦43.750936–44.1⁩ شرقًا',
+  },
+  {
     id: 'geology',
+    group: 'context',
     label: 'الوحدة الصخرية',
     legend: 'ألوان GLiM من المستوى الأول، وكل وحدة بملاءمتها للتجميع. تُعرض داخل نطاق الحساب فقط، فما خارجه لا درجة له.',
     source: 'GLiM v1.0 — Hartmann & Moosdorf (2012)، CC BY 3.0',
@@ -48,6 +76,7 @@ export const LAYER_COPY: readonly MapLayerCopy[] = [
   },
   {
     id: 'structure',
+    group: 'context',
     label: 'خطوط هيكلية',
     legend: 'خطوط مستخرجة آليًا من التضاريس، لا فوالق مرسومة. تُعرض داخل نطاق الحساب فقط.',
     source: 'استخراج Canny + Hough من SRTM عبر Earth Engine',
@@ -55,6 +84,7 @@ export const LAYER_COPY: readonly MapLayerCopy[] = [
   },
   {
     id: 'drainage',
+    group: 'context',
     label: 'شبكة التصريف (خطوط)',
     legend: 'خطوط التصريف المستخلصة آليًا. 631 خطًا، وسِمة كل خط طوله ومساحة ما يصرف عنه. تُعرض داخل نطاق الحساب فقط.',
     source: 'استخلاص تلقائي من DEM عبر Earth Engine',
@@ -62,6 +92,7 @@ export const LAYER_COPY: readonly MapLayerCopy[] = [
   },
   {
     id: 'drainage-density',
+    group: 'density',
     label: 'كثافة التصريف',
     legend: 'كم طول مجرى في كل كم². المتوسط 0.556 والمئين 95 هو 1.87 (أعلى 5% تصل 4.65)، فالتدرّج على 0–1.87 لا على المدى الكامل. الشفاف يعني صفرًا لا «لا بيانات».',
     source: 'شبكة التصريف نفسها على شبكة 166 م (GeoTIFF، EPSG:32638)',
@@ -69,6 +100,7 @@ export const LAYER_COPY: readonly MapLayerCopy[] = [
   },
   {
     id: 'lineament-density-s1',
+    group: 'density',
     label: 'كثافة التراكيب (Sentinel-1 VV)',
     legend: 'طول الخطوط في كل كم² من VV. المتوسط 3.23 والمئين 95 هو 6.6 (الأقصى 16.8). التدرّج على 0–6.6، والشفاف يعني صفرًا.',
     source: 'خطوط Sentinel-1 VV على شبكة 166 م (GeoTIFF، EPSG:32638)',
@@ -76,6 +108,7 @@ export const LAYER_COPY: readonly MapLayerCopy[] = [
   },
   {
     id: 'lineament-density-s2',
+    group: 'density',
     label: 'كثافة التراكيب (Sentinel-2 ratios)',
     legend: 'طول الخطوط في كل كم² من نسب Sentinel-2. المتوسط 2.83 والمئين 95 هو 6.2 (الأقصى 13.5). التدرّج على 0–6.2، والشفاف يعني صفرًا.',
     source: 'خطوط Sentinel-2 ratios على شبكة 166 م (GeoTIFF، EPSG:32638)',
@@ -83,6 +116,7 @@ export const LAYER_COPY: readonly MapLayerCopy[] = [
   },
   {
     id: 'subsidence',
+    group: 'limits',
     label: 'هبوط أرضي (InSAR)',
     legend: 'أصفر هبوط متوسط، وأحمر هبوط شديد. الأحمر «لا تحفر».',
     source: 'Sentinel-1 InSAR، معالجة ASF HyP3',
@@ -90,27 +124,15 @@ export const LAYER_COPY: readonly MapLayerCopy[] = [
   },
   {
     id: 'slope',
+    group: 'limits',
     label: 'الانحدار',
     legend: 'الأغمق أقل انحدارًا (أفضل للحفر) والفاتح أشدّ. خمس فئات كمية لا تدرّج متصل، لأن المدى الفعلي ضيق.',
     source: 'SRTM 1-arc-second عبر Earth Engine',
     scale: '30 م مصدرًا، 166 م خلية',
   },
   {
-    id: 'coverage',
-    label: 'نطاق العمل',
-    legend: 'حدود المنطقة التي نحسب فيها فقط. الحد المعلن 15.65–16.00 شمالًا، والبيانات تقع داخله على حواف خلايا كاملة.',
-    source: 'نطاق المشروع مقصوصًا على الحزمة',
-    scale: '⁦15.65–15.9167⁩ شمالًا، ⁦43.75–44.1⁩ شرقًا',
-  },
-  {
-    id: 'wells',
-    label: 'الآبار الميدانية',
-    legend: 'أخضر ناجح، أحمر جاف، برتقالي جفت موسميًا، رمادي مهجور، أزرق بانتظار المراجعة.',
-    source: 'بلاغات ميدانية، تمر بمراجعة مشرف',
-    scale: 'موقع بلا دقة مسح معلنة',
-  },
-  {
     id: 'reference',
+    group: 'limits',
     label: 'السجل الوطني (NWRMIS)',
     legend: 'نقاط رمادية صغيرة: آبار أنتجت ماءً ومنسوبها معروف. ليست معايرة.',
     source: 'Yemen NWRMIS عبر Groundwater Relief',
