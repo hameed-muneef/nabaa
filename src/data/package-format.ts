@@ -1,0 +1,171 @@
+/**
+ * صيغة حزمة المنطقة: تعريف واحد يستخدمه المحمّل والمحرك والمولّد.
+ * الشكل الكامل موثّق في docs/REGION_PACKAGE_FORMAT.md.
+ */
+
+export const PACKAGE_SCHEMA_VERSION = 1;
+
+export type SystemId = 'volcanic-highlands' | 'tihama' | 'eastern-plateau' | 'closed-basins';
+
+export const SYSTEM_LABELS: Record<SystemId, string> = {
+  'volcanic-highlands': 'المرتفعات البركانية',
+  tihama: 'السهل الساحلي (تهامة)',
+  'eastern-plateau': 'الهضبة الشرقية وأودية الأطراف الصحراوية',
+  'closed-basins': 'الأحواض المغلقة داخل المرتفعات',
+};
+
+export type LayerKind = 'potential' | 'factor' | 'mask';
+
+export interface LayerMeta {
+  /** معرّف ثابت: potential, geology, fault-density, ... */
+  readonly key: string;
+  readonly labelAr: string;
+  readonly kind: LayerKind;
+  /** المصدر كما يظهر للمستخدم، مثال: «YGSMRB 1:100000». */
+  readonly source: string;
+  /** تاريخ المصدر، ISO date. */
+  readonly sourceDate: string;
+  /** الفجوة المعروفة في هذه الطبقة، إن وُجدت. */
+  readonly gaps?: string;
+  /** قيم الصفوف بالتتابع: row-major، الطول = width * height. */
+  readonly values: readonly number[];
+}
+
+export interface BoundingBox {
+  readonly west: number;
+  readonly south: number;
+  readonly east: number;
+  readonly north: number;
+}
+
+export interface GridSpec {
+  readonly width: number;
+  readonly height: number;
+  readonly cellSizeDeg: number;
+}
+
+export interface WellBaseline {
+  /** عدد الآبار المعروفة النتيجة داخل هذه المنطقة. صفر يعني: لا معايرة ممكنة. */
+  readonly count: number;
+  readonly source: string;
+  readonly note?: string;
+}
+
+export interface Calibration {
+  readonly calibrated: boolean;
+  readonly method?: string;
+  readonly sampleSize: number;
+}
+
+export interface SubsidenceMeta {
+  readonly sourceAr: string;
+  readonly periodAr: string;
+  readonly maxRateCmPerYear: number;
+  readonly severeThresholdCmPerYear: number;
+}
+
+export interface PermitNotice {
+  readonly textAr: string;
+  readonly maxUnlicensedDepthM: number;
+  readonly oneTimeDeepeningM: number;
+}
+
+export interface WeightEntry {
+  readonly key: string;
+  readonly weight: number;
+}
+
+export interface PackagePayload {
+  readonly schemaVersion: number;
+  readonly packageVersion: string;
+  readonly regionId: string;
+  readonly regionNameAr: string;
+  readonly system: SystemId;
+  readonly bbox: BoundingBox;
+  readonly grid: GridSpec;
+  readonly layers: readonly LayerMeta[];
+  readonly weights: readonly WeightEntry[];
+  readonly wellBaseline: WellBaseline;
+  readonly calibration: Calibration;
+  readonly subsidence: SubsidenceMeta;
+  readonly permitNotice: PermitNotice;
+  /** true تعني أن هذا ملف تجريبي للاختبار، ويجب ألا يُعرض كبيانات حقيقية. */
+  readonly sample: boolean;
+  readonly builtAt: string;
+}
+
+export interface RegionPackage {
+  readonly payload: PackagePayload;
+  readonly checksum: string;
+}
+
+export interface GeoPoint {
+  readonly lat: number;
+  readonly lon: number;
+}
+
+/** الحزمة كما تُخزَّن على القرص: الحمولة والتجزئة. */
+export interface PackageFile {
+  readonly payload: PackagePayload;
+  readonly checksum: string;
+}
+
+export function findLayer(pkg: RegionPackage, key: string): LayerMeta | undefined {
+  return pkg.payload.layers.find((layer) => layer.key === key);
+}
+
+export function packageCovers(pkg: RegionPackage, point: GeoPoint): boolean {
+  const { bbox } = pkg.payload;
+  return (
+    point.lat >= bbox.south &&
+    point.lat <= bbox.north &&
+    point.lon >= bbox.west &&
+    point.lon <= bbox.east
+  );
+}
+
+export interface CellRef {
+  readonly row: number;
+  readonly col: number;
+}
+
+export function cellOf(pkg: RegionPackage, point: GeoPoint): CellRef | null {
+  if (!packageCovers(pkg, point)) return null;
+  const { bbox, grid } = pkg.payload;
+  const col = Math.floor((point.lon - bbox.west) / grid.cellSizeDeg);
+  const row = Math.floor((bbox.north - point.lat) / grid.cellSizeDeg);
+  if (row < 0 || col < 0 || row >= grid.height || col >= grid.width) return null;
+  return { row, col };
+}
+
+export function cellCenter(pkg: RegionPackage, cell: CellRef): GeoPoint {
+  const { bbox, grid } = pkg.payload;
+  return {
+    lat: bbox.north - (cell.row + 0.5) * grid.cellSizeDeg,
+    lon: bbox.west + (cell.col + 0.5) * grid.cellSizeDeg,
+  };
+}
+
+export function valueAt(layer: LayerMeta, grid: GridSpec, cell: CellRef): number {
+  if (cell.row < 0 || cell.col < 0 || cell.row >= grid.height || cell.col >= grid.width) return 0;
+  return layer.values[cell.row * grid.width + cell.col] ?? 0;
+}
+
+const EARTH_RADIUS_M = 6_371_008.8;
+
+export function distanceMeters(a: GeoPoint, b: GeoPoint): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLon = toRad(b.lon - a.lon);
+  const lat1 = toRad(a.lat);
+  const lat2 = toRad(b.lat);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** أبعاد الخلية بالأمتار عند خط عرض معيّن، للعرض وللبحث بنصف قطر. */
+export function cellSizeMeters(grid: GridSpec, lat: number): { x: number; y: number } {
+  const y = grid.cellSizeDeg * 111_320;
+  const x = grid.cellSizeDeg * 111_320 * Math.cos((lat * Math.PI) / 180);
+  return { x, y };
+}

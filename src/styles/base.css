@@ -50,6 +50,8 @@ a {
   font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: 0;
+  color: var(--mw-ink);
+  text-decoration: none;
 }
 
 .app__tagline {
@@ -119,4 +121,42 @@ a {
 
 .plain-list li + li {
   margin-top: 6px;
+}
+
+.button {
+  display: inline-block;
+  padding: 9px 16px;
+  border: 1px solid var(--mw-line);
+  border-radius: 999px;
+  background: var(--mw-surface);
+  color: var(--mw-ink);
+  font: inherit;
+  font-size: 0.88rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button--primary {
+  background: var(--mw-accent);
+  border-color: var(--mw-accent);
+  color: var(--mw-accent-ink);
+  font-weight: 700;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--mw-accent);
+  outline-offset: 2px;
+}
+
+.button[disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.banner--sample {
+  background: rgba(15, 118, 110, 0.08);
+}
+
+.banner--sample .banner__dot {
+  background: var(--mw-accent);
 }

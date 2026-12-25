@@ -1,0 +1,211 @@
+import { useMemo } from 'react';
+
+import { hrefFor } from '../../app/router';
+import { SYSTEM_LABELS } from '../../data/package-format';
+import { useDemoPackage } from '../../data/use-package';
+import { assess, type Candidate, type RefusalCode } from '../../domain/ranking';
+import { ar } from '../../i18n/ar';
+import { parseCoordinate } from '../../lib/arabic-digits';
+import './assessment-screen.css';
+
+const CONFIDENCE_LABEL: Record<Candidate['confidence'], string> = {
+  low: ar.assessment.confidenceLow,
+  medium: ar.assessment.confidenceMedium,
+  high: ar.assessment.confidenceHigh,
+};
+
+const REFUSAL_TITLE: Record<RefusalCode, string> = {
+  outside: ar.assessment.refusedOutside,
+  'no-drill': ar.assessment.refusedNoDrill,
+  'no-baseline': ar.assessment.refusedNoBaseline,
+  'no-layer': ar.assessment.refusedNoLayer,
+};
+
+export interface AssessmentScreenProps {
+  readonly query: URLSearchParams;
+}
+
+export function AssessmentScreen({ query }: AssessmentScreenProps) {
+  const state = useDemoPackage();
+  const point = useMemo(() => {
+    const lat = parseCoordinate(query.get('lat') ?? '', 90);
+    const lon = parseCoordinate(query.get('lon') ?? '', 180);
+    return lat !== null && lon !== null ? { lat, lon } : null;
+  }, [query]);
+
+  const result = useMemo(() => {
+    if (!point || state.status !== 'ready') return null;
+    return assess(point, state.pkg, { radiusM: 1500, topN: 5 });
+  }, [point, state]);
+
+  if (!point) {
+    return (
+      <section>
+        <h1 className="assess__title">{ar.assessment.title}</h1>
+        <p className="assess__lead">{ar.assessment.missingPoint}</p>
+        <a className="button button--primary" href={hrefFor('/map')}>
+          {ar.assessment.toMap}
+        </a>
+      </section>
+    );
+  }
+
+  if (state.status === 'loading') return <p className="assess__lead">{ar.home.loading}</p>;
+  if (state.status === 'error') {
+    return (
+      <div className="card">
+        <h2 className="card__title">{ar.home.loadFailed}</h2>
+        <ul className="plain-list">
+          {state.errors.map((error) => (
+            <li key={error}>{error}</li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  if (!result) return null;
+
+  if (result.kind === 'refused') {
+    return (
+      <section>
+        <h1 className="assess__title">{ar.assessment.title}</h1>
+        <div
+          className={result.code === 'no-drill' ? 'refusal refusal--danger' : 'refusal'}
+          role="alert"
+        >
+          <p className="refusal__title">{REFUSAL_TITLE[result.code]}</p>
+          <p className="refusal__body">{result.reason}</p>
+        </div>
+        <a className="button" href={hrefFor('/map')}>
+          {ar.assessment.backToMap}
+        </a>
+      </section>
+    );
+  }
+
+  return (
+    <section>
+      <h1 className="assess__title">{ar.assessment.title}</h1>
+      <p className="assess__point" dir="ltr">
+        {point.lat.toFixed(5)}, {point.lon.toFixed(5)}
+      </p>
+
+      {result.sample ? (
+        <div className="banner banner--sample" role="status">
+          <span className="banner__dot" aria-hidden="true" />
+          <div>
+            <p className="banner__title">{ar.sample.title}</p>
+            <p className="banner__body">{ar.sample.body}</p>
+          </div>
+        </div>
+      ) : null}
+
+      <p className="assess__meta">
+        {ar.assessment.searchedCells(result.searchedCells)}
+        {result.excludedByMask > 0 ? ` ${ar.assessment.excludedByMask(result.excludedByMask)}` : ''}
+      </p>
+
+      {result.candidates.length === 0 ? (
+        <div className="card">
+          <p className="assess__lead">{ar.assessment.none}</p>
+        </div>
+      ) : (
+        <ol className="candidates">
+          {result.candidates.map((candidate, index) => (
+            <li key={`${candidate.lat},${candidate.lon}`} className="candidate">
+              <div className="candidate__head">
+                <span className="candidate__rank">{index + 1}</span>
+                <span className="candidate__score">
+                  {candidate.score}
+                  <small> من 100</small>
+                </span>
+                <span className={`chip chip--${candidate.confidence}`}>
+                  {ar.assessment.confidence}: {CONFIDENCE_LABEL[candidate.confidence]}
+                </span>
+                <span className="candidate__distance">
+                  {ar.assessment.distance}: {ar.assessment.meters(candidate.distanceM)}
+                </span>
+              </div>
+
+              <p className="candidate__coords" dir="ltr">
+                {candidate.lat.toFixed(5)}, {candidate.lon.toFixed(5)}
+              </p>
+
+              {candidate.subsidence === 'moderate' ? (
+                <p className="candidate__warn">هبوط أرضي متوسط مسجّل هنا.</p>
+              ) : null}
+
+              <div className="candidate__block">
+                <h3 className="candidate__subtitle">{ar.assessment.reasons}</h3>
+                <ul className="plain-list">
+                  {candidate.reasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <details className="candidate__block">
+                <summary>{ar.assessment.gaps}</summary>
+                <ul className="plain-list">
+                  {candidate.gaps.map((gap) => (
+                    <li key={gap}>{gap}</li>
+                  ))}
+                </ul>
+              </details>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <details className="card report">
+        <summary className="card__title">{ar.assessment.report}</summary>
+
+        <h3 className="report__subtitle">{ar.assessment.reportWeights}</h3>
+        <table className="report__table">
+          <tbody>
+            {state.pkg.payload.weights.map((weight) => (
+              <tr key={weight.key}>
+                <th scope="row">{weight.key}</th>
+                <td dir="ltr">{weight.weight.toFixed(2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h3 className="report__subtitle">{ar.assessment.reportLayers}</h3>
+        <table className="report__table">
+          <tbody>
+            {state.pkg.payload.layers.map((layer) => (
+              <tr key={layer.key}>
+                <th scope="row">{layer.labelAr}</th>
+                <td>{layer.source}</td>
+                <td className="report__date">{layer.sourceDate}</td>
+                <td className="report__gap">{layer.gaps ?? '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h3 className="report__subtitle">{ar.assessment.reportSubsidence}</h3>
+        <p className="report__text">
+          {state.pkg.payload.subsidence.sourceAr} — الفترة {state.pkg.payload.subsidence.periodAr}،
+          أعلى معدل {state.pkg.payload.subsidence.maxRateCmPerYear} سم/سنة، وحد الحجب{' '}
+          {state.pkg.payload.subsidence.severeThresholdCmPerYear} سم/سنة.
+        </p>
+
+        <h3 className="report__subtitle">{ar.assessment.reportPermit}</h3>
+        <p className="report__text">{state.pkg.payload.permitNotice.textAr}</p>
+
+        <h3 className="report__subtitle">النظام</h3>
+        <p className="report__text">{SYSTEM_LABELS[state.pkg.payload.system]}</p>
+      </details>
+
+      <div className="assess__actions">
+        <a className="button" href={hrefFor('/map')}>
+          {ar.assessment.backToMap}
+        </a>
+      </div>
+    </section>
+  );
+}

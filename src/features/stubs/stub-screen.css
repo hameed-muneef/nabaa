@@ -1,0 +1,15 @@
+.stub__title {
+  margin: 0 0 6px;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.stub__body {
+  margin: 0 0 16px;
+  color: var(--mw-ink-muted);
+}
+
+.stub__back {
+  margin-top: 18px;
+  font-size: 0.9rem;
+}

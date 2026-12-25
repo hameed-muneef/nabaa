@@ -1,0 +1,205 @@
+/**
+ * محمّل الحزمة: يتحقق من الشكل ومن التجزئة، ويرفض أي حزمة لا تصلح.
+ * الرفض صريح برسائل عربية، لأن المستخدم يجب أن يعرف لماذا لم تعمل الحزمة.
+ */
+
+import { sha256Hex } from './sha256';
+import {
+  PACKAGE_SCHEMA_VERSION,
+  type LayerMeta,
+  type PackagePayload,
+  type RegionPackage,
+  type SystemId,
+} from './package-format';
+
+export type LoadResult =
+  | { readonly ok: true; readonly pkg: RegionPackage }
+  | { readonly ok: false; readonly errors: readonly string[] };
+
+const SYSTEMS: readonly SystemId[] = [
+  'volcanic-highlands',
+  'tihama',
+  'eastern-plateau',
+  'closed-basins',
+];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function numbers(value: unknown): number[] | null {
+  if (!Array.isArray(value)) return null;
+  const out: number[] = [];
+  for (const item of value) {
+    if (typeof item !== 'number' || !Number.isFinite(item)) return null;
+    out.push(item);
+  }
+  return out;
+}
+
+/** التجزئة تُحسب على نفس التسلسل الذي كُتبت به الحمولة، فلا ترتيب مفاتيح آخر. */
+export function checksumOf(payload: PackagePayload): string {
+  return sha256Hex(JSON.stringify(payload));
+}
+
+function validateLayers(
+  raw: unknown,
+  width: number,
+  height: number,
+  errors: string[],
+): LayerMeta[] {
+  if (!Array.isArray(raw)) {
+    errors.push('الحزمة لا تحتوي قائمة طبقات.');
+    return [];
+  }
+  const layers: LayerMeta[] = [];
+  for (const [index, entry] of raw.entries()) {
+    if (!isRecord(entry)) {
+      errors.push(`الطبقة رقم ${index + 1} ليست كائنًا صالحًا.`);
+      continue;
+    }
+    const key = entry.key;
+    const labelAr = entry.labelAr;
+    const kind = entry.kind;
+    const source = entry.source;
+    const sourceDate = entry.sourceDate;
+    const values = numbers(entry.values);
+    if (typeof key !== 'string' || key === '') {
+      errors.push(`الطبقة رقم ${index + 1} بلا معرّف.`);
+      continue;
+    }
+    if (typeof labelAr !== 'string' || labelAr === '') {
+      errors.push(`الطبقة «${key}» بلا اسم عربي.`);
+    }
+    if (kind !== 'potential' && kind !== 'factor' && kind !== 'mask') {
+      errors.push(`الطبقة «${key}» بنوع غير معروف.`);
+    }
+    if (typeof source !== 'string' || source === '') {
+      errors.push(`الطبقة «${key}» بلا مصدر.`);
+    }
+    if (typeof sourceDate !== 'string' || sourceDate === '') {
+      errors.push(`الطبقة «${key}» بلا تاريخ مصدر.`);
+    }
+    if (!values) {
+      errors.push(`قيم الطبقة «${key}» غير صالحة.`);
+      continue;
+    }
+    if (values.length !== width * height) {
+      errors.push(`الطبقة «${key}» فيها ${values.length} خلية والمتوقع ${width * height}.`);
+      continue;
+    }
+    layers.push({
+      key,
+      labelAr: typeof labelAr === 'string' ? labelAr : key,
+      kind: kind === 'potential' || kind === 'factor' || kind === 'mask' ? kind : 'factor',
+      source: typeof source === 'string' ? source : '',
+      sourceDate: typeof sourceDate === 'string' ? sourceDate : '',
+      ...(typeof entry.gaps === 'string' ? { gaps: entry.gaps } : {}),
+      values,
+    });
+  }
+  return layers;
+}
+
+export function parsePackage(raw: unknown): LoadResult {
+  const errors: string[] = [];
+
+  if (!isRecord(raw)) return { ok: false, errors: ['الملف ليس حزمة صالحة.'] };
+  const checksum = raw.checksum;
+  const payloadRaw = raw.payload;
+  if (typeof checksum !== 'string' || checksum.length !== 64) {
+    errors.push('الحزمة بلا تجزئة صالحة.');
+  }
+  if (!isRecord(payloadRaw)) return { ok: false, errors: [...errors, 'الحزمة بلا حمولة.'] };
+
+  const p = payloadRaw;
+  if (p.schemaVersion !== PACKAGE_SCHEMA_VERSION) {
+    errors.push(`إصدار صيغة الحزمة غير مدعوم: ${String(p.schemaVersion)}.`);
+  }
+  if (typeof p.packageVersion !== 'string' || p.packageVersion === '') {
+    errors.push('الحزمة بلا رقم إصدار.');
+  }
+  if (typeof p.regionId !== 'string' || p.regionId === '') {
+    errors.push('الحزمة بلا معرّف منطقة.');
+  }
+  if (typeof p.regionNameAr !== 'string' || p.regionNameAr === '') {
+    errors.push('الحزمة بلا اسم منطقة عربي.');
+  }
+  if (typeof p.system !== 'string' || !SYSTEMS.includes(p.system as SystemId)) {
+    errors.push('نظام الحزمة الهيدروجيولوجي غير معروف.');
+  }
+
+  const bbox = isRecord(p.bbox) ? p.bbox : null;
+  if (
+    !bbox ||
+    typeof bbox.west !== 'number' ||
+    typeof bbox.south !== 'number' ||
+    typeof bbox.east !== 'number' ||
+    typeof bbox.north !== 'number' ||
+    bbox.west >= bbox.east ||
+    bbox.south >= bbox.north
+  ) {
+    errors.push('حدود الحزمة غير صالحة.');
+  }
+
+  const grid = isRecord(p.grid) ? p.grid : null;
+  const width = grid && typeof grid.width === 'number' ? grid.width : 0;
+  const height = grid && typeof grid.height === 'number' ? grid.height : 0;
+  const cellSizeDeg = grid && typeof grid.cellSizeDeg === 'number' ? grid.cellSizeDeg : 0;
+  if (!grid || width <= 0 || height <= 0 || cellSizeDeg <= 0) {
+    errors.push('شبكة الحزمة غير صالحة.');
+  }
+
+  const layers = width > 0 && height > 0 ? validateLayers(p.layers, width, height, errors) : [];
+  if (layers.length > 0) {
+    if (!layers.some((layer) => layer.kind === 'potential')) {
+      errors.push('الحزمة بلا طبقة أولوية (potential).');
+    }
+    if (!layers.some((layer) => layer.kind === 'mask')) {
+      errors.push('الحزمة بلا طبقة حجب (mask)، ولا يمكن الحكم بلا طبقة «لا تحفر هنا».');
+    }
+  }
+
+  const wellBaseline = isRecord(p.wellBaseline) ? p.wellBaseline : null;
+  if (!wellBaseline || typeof wellBaseline.count !== 'number' || wellBaseline.count < 0) {
+    errors.push('سجل الآبار في الحزمة غير صالح.');
+  }
+
+  const calibration = isRecord(p.calibration) ? p.calibration : null;
+  if (!calibration || typeof calibration.calibrated !== 'boolean') {
+    errors.push('حالة المعايرة في الحزمة غير صالحة.');
+  }
+
+  if (errors.length > 0) return { ok: false, errors };
+
+  const payload = p as unknown as PackagePayload;
+  const expected = checksumOf(payload);
+  if (expected !== checksum) {
+    return {
+      ok: false,
+      errors: ['تجزئة الحزمة لا تطابق محتواها: الملف تالف أو عُدّل.'],
+    };
+  }
+
+  return { ok: true, pkg: { payload, checksum } };
+}
+
+/** يقرأ الحزمة من رابط ثابت داخل التطبيق (لا شبكة خارجية). */
+export async function fetchPackage(url: string): Promise<LoadResult> {
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch {
+    return { ok: false, errors: ['تعذر قراءة ملف الحزمة من التطبيق.'] };
+  }
+  if (!response.ok) {
+    return { ok: false, errors: [`ملف الحزمة غير موجود (${response.status}).`] };
+  }
+  let raw: unknown;
+  try {
+    raw = await response.json();
+  } catch {
+    return { ok: false, errors: ['ملف الحزمة ليس JSON صالحًا.'] };
+  }
+  return parsePackage(raw);
+}

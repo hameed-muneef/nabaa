@@ -16,7 +16,8 @@
     "test:unit:watch": "vitest",
     "test:e2e": "playwright test",
     "build:android": "node scripts/build-android.mjs",
-    "cap:sync": "npx cap sync android"
+    "cap:sync": "npx cap sync android",
+    "demo:package": "node scripts/generate-demo-package.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",

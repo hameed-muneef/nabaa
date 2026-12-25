@@ -1,0 +1,152 @@
+.map__title {
+  margin: 0 0 6px;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.map__lead {
+  margin: 0 0 14px;
+  color: var(--mw-ink-muted);
+  font-size: 0.95rem;
+}
+
+.map__muted {
+  color: var(--mw-ink-muted);
+}
+
+.map__canvas {
+  max-width: 560px;
+  margin-inline: auto;
+  border: 1px solid var(--mw-line);
+  border-radius: var(--mw-radius);
+  overflow: hidden;
+  background: var(--mw-surface);
+  line-height: 0;
+}
+
+.grid {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.grid__mask {
+  fill: rgba(180, 83, 9, 0.35);
+  pointer-events: none;
+}
+
+.grid__mask--severe {
+  fill: rgba(185, 28, 28, 0.55);
+}
+
+.grid__selected {
+  fill: none;
+  stroke: #111;
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+
+.map__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 10px 0 4px;
+  font-size: 0.76rem;
+  color: var(--mw-ink-muted);
+}
+
+.map__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--mw-line);
+}
+
+.map__swatch--high {
+  background: rgb(15, 118, 110);
+}
+
+.map__swatch--low {
+  background: rgb(246, 244, 239);
+}
+
+.map__swatch--severe {
+  background: rgba(185, 28, 28, 0.55);
+}
+
+.map__swatch--moderate {
+  background: rgba(180, 83, 9, 0.35);
+}
+
+.map__note {
+  margin: 6px 0 14px;
+  color: var(--mw-ink-muted);
+  font-size: 0.78rem;
+}
+
+.map__fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.map__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+  color: var(--mw-ink-muted);
+}
+
+.map__field input {
+  padding: 9px 10px;
+  border: 1px solid var(--mw-line);
+  border-radius: var(--mw-radius-sm);
+  background: var(--mw-bg);
+  color: var(--mw-ink);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.map__field input:focus-visible {
+  outline: 2px solid var(--mw-accent);
+  outline-offset: 1px;
+}
+
+.map__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.map__message {
+  margin: 10px 0 0;
+  color: var(--mw-warn);
+  font-size: 0.84rem;
+}
+
+.map__selected {
+  margin: 10px 0 0;
+  font-size: 0.85rem;
+  color: var(--mw-ink-muted);
+}
+
+.map__warning {
+  margin: 8px 0 0;
+  color: #b91c1c;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.map__cta {
+  margin-top: 14px;
+}
