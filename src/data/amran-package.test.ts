@@ -15,7 +15,7 @@ const RAW = readFileSync(
 );
 
 const KHAMIR = { lat: 15.9879, lon: 43.9536 };
-// نقطة داخل نطاق العمل المعلن (15°30'–15°55')، جنوب خمر.
+// نقطة داخل نطاق العمل المعلن (15.65–16.00)، جنوب خمر.
 const KHARIF = { lat: 15.86, lon: 44.03 };
 
 function maskAt(pkg: RegionPackage, lat: number, lon: number): number {
@@ -39,7 +39,8 @@ describe('Amran pilot package', () => {
 
   it('refuses north of the declared window even though the package covers it', () => {
     if (!parsed.ok) throw new Error(parsed.errors.join('; '));
-    const result = assess(KHAMIR, parsed.pkg, { radiusM: 1500, topN: 5 });
+    // 16.05 شمال النطاق المعلن (حتى 16.00) وداخل الحزمة (حتى 16.15).
+    const result = assess({ lat: 16.05, lon: 44.0 }, parsed.pkg, { radiusM: 1500, topN: 5 });
     expect(result.kind).toBe('refused');
     if (result.kind !== 'refused') return;
     expect(result.code).toBe('outside');

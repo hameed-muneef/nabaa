@@ -103,30 +103,60 @@ export function subsidenceSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions
   return canvas.toDataURL('image/png');
 }
 
-/** صورة الانحدار: الأشد انحدارًا أغمق، والمنبسط فاتح. */
+/**
+ * فواصل الفئات الكمية للانحدار: أربع فواصل تصنع خمس فئات.
+ *
+ * الانحدار في الحزمة معكوس ومطبَّع (0–100، الأعلى = الأقل انحدارًا)، ومداه الفعلي
+ * 48–99، فتدرّج متصل على هذا المدى الضيق لا يميّز شيئًا. الفئات الكمية تُظهر
+ * الترتيب النسبي، والمفتاح يطبع الفواصل كي لا يُقرأ اللون بلا رقم.
+ */
+export function slopeBreaks(pkg: RegionPackage): number[] {
+  const layer = findLayer(pkg, 'slope');
+  if (!layer) return [];
+  const sorted = (layer["values"] as number[]).slice().sort((a, b) => a - b);
+  return [0.2, 0.4, 0.6, 0.8].map(
+    (q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))],
+  );
+}
+
+/** ألوان الفئات الخمس من الأشد انحدارًا (فاتح) إلى الأقل انحدارًا (غامق). */
+const SLOPE_CLASSES: readonly [number, number, number][] = [
+  [247, 244, 232],
+  [227, 217, 184],
+  [205, 185, 138],
+  [176, 141, 94],
+  [125, 92, 58],
+];
+
+/** صورة الانحدار: خمس فئات كمية، والخلايا المحجوبة تُترك شفافة. */
 export function slopeSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions): string | null {
   if (typeof document === 'undefined') return null;
   const layer = findLayer(pkg, 'slope');
   if (!layer) return null;
+  const severe = findLayer(pkg, 'subsidence');
+  const breaks = slopeBreaks(pkg);
   const { width, height } = pkg.payload.grid;
   const canvas = canvasFor(pkg);
   const context = canvas.getContext('2d');
   if (!context) return null;
   const image = context.createImageData(width, height);
-  // المدى الفعلي لا 0–100: الانحدار في هذه الحزمة بين 48 و99، فقسمة القيمة على 100
-  // تجعل كل الخريطة رماديًا واحدًا بلا تمييز.
-  const sorted = (layer["values"] as number[]).slice().sort((a, b) => a - b);
-  const low = sorted[Math.floor(sorted.length * 0.05)];
-  const high = sorted[Math.floor(sorted.length * 0.95)];
-  const span = Math.max(1, high - low);
   for (let row = 0; row < height; row += 1) {
     for (let col = 0; col < width; col += 1) {
-      const value = valueAt(layer, pkg.payload.grid, { row, col });
-      const t = Math.max(0, Math.min(1, (value - low) / span));
       const index = (row * width + col) * 4;
-      image.data[index] = Math.round(250 - 130 * t);
-      image.data[index + 1] = Math.round(246 - 110 * t);
-      image.data[index + 2] = Math.round(232 - 60 * t);
+      const value = valueAt(layer, pkg.payload.grid, { row, col });
+      const blocked = severe ? valueAt(severe, pkg.payload.grid, { row, col }) >= 2 : false;
+      if (blocked) {
+        image.data[index + 3] = 0;
+        continue;
+      }
+      const klass = Math.min(
+        SLOPE_CLASSES.length - 1,
+        breaks.filter((limit) => value >= limit).length,
+      );
+      const [r, g, b] = SLOPE_CLASSES[klass];
+      image.data[index] = r;
+      image.data[index + 1] = g;
+      image.data[index + 2] = b;
       image.data[index + 3] = 255;
     }
   }

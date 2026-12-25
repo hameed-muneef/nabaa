@@ -9,7 +9,14 @@ import { useDemoPackage } from '../../data/use-package';
 import { LAYER_COPY, MAP_COPY } from '../../i18n/map-copy';
 import { ar } from '../../i18n/ar';
 import { parseCoordinate } from '../../lib/arabic-digits';
-import { bboxCoordinates, potentialSurfaceUrl, slopeSurfaceUrl, subsidenceSurfaceUrl } from './surfaces';
+import { COVERAGE } from '../../domain/coverage';
+import {
+  bboxCoordinates,
+  potentialSurfaceUrl,
+  slopeBreaks,
+  slopeSurfaceUrl,
+  subsidenceSurfaceUrl,
+} from './surfaces';
 import './map-screen.css';
 
 type Basemap = 'satellite' | 'terrain';
@@ -102,16 +109,22 @@ export function MapScreen() {
   wellsRef.current = wells;
   const pkg = state.status === 'ready' ? state.pkg : null;
   const cellM = pkg ? Math.round(pkg.payload.grid.cellSizeDeg * 110_574) : 166;
+  // الثقة من الحزمة نفسها: بلا معايرة على آبار معروفة النتيجة تبقى منخفضة،
+  // والسطح يُخفَّف كي لا يبدو أكثر ثقة مما هو.
+  const calibrated = pkg ? pkg.payload.calibration.calibrated : false;
+  const slopeBreakText = pkg ? slopeBreaks(pkg).map((value) => String(Math.round(value))).join(' · ') : '';
+  // نطاق العمل يُقرأ من المصدر الواحد (COVERAGE) لا من نص مكتوب، فلا يتخلّف عن القرار.
+  const coverageScale = `\u2066${COVERAGE.south}–${COVERAGE.north}\u2069 شمالًا، \u2066${COVERAGE.west}–${COVERAGE.east}\u2069 شرقًا`;
 
   const surfaces = useMemo(() => {
     if (!pkg) return null;
     return {
-      potential: potentialSurfaceUrl(pkg, { opacity: 0.8 }),
+      potential: potentialSurfaceUrl(pkg, { opacity: calibrated ? 0.8 : 0.5 }),
       subsidence: subsidenceSurfaceUrl(pkg, { opacity: 0.6 }),
       slope: slopeSurfaceUrl(pkg, { opacity: 0.45 }),
       coordinates: bboxCoordinates(pkg),
     };
-  }, [pkg]);
+  }, [pkg, calibrated]);
 
   useEffect(() => {
     if (!pkg) return;
@@ -512,10 +525,18 @@ export function MapScreen() {
                 </label>
                 <p className="layers__legend">
                   {disabled ? layer.unavailableReason : layer.legend}
+                  {!disabled && layer.id === 'surface' && !calibrated
+                    ? ' الثقة منخفضة ولا معايرة على آبار معروفة النتيجة، فالسطح مُخفَّف ولا يُقرأ كدرجة جدوى.'
+                    : null}
+                  {!disabled && layer.id === 'slope' && slopeBreakText
+                    ? ` فواصل الفئات: ${slopeBreakText}.`
+                    : null}
                 </p>
                 <p className="layers__source">
                   <span>{layer.source}</span>
-                  <span className="layers__scale">{layer.scale}</span>
+                  <span className="layers__scale">
+                    {layer.id === 'coverage' ? coverageScale : layer.scale}
+                  </span>
                 </p>
               </li>
             );

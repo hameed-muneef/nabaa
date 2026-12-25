@@ -7,16 +7,21 @@ import { wellsConfidenceFor, type ApprovedWell } from './approved-wells';
 describe('نطاق العمل المعلن', () => {
   it('يقبل نقطة داخل النطاق ويرفض ما خارجه', () => {
     expect(insideCoverage({ lat: 15.8, lon: 44.0 })).toBe(true);
-    expect(insideCoverage({ lat: 15.9879, lon: 43.9536 })).toBe(false);
+    // خمير (15.9879) داخل النطاق بعد رفع الحد الشمالي إلى 16.00.
+    expect(insideCoverage({ lat: 15.9879, lon: 43.9536 })).toBe(true);
+    // شمال 16.00 داخل الحزمة لكن خارج النطاق المعلن.
+    expect(insideCoverage({ lat: 16.05, lon: 44.0 })).toBe(false);
     expect(insideCoverage({ lat: 15.4, lon: 44.0 })).toBe(false);
     expect(insideCoverage({ lat: 15.8, lon: 43.5 })).toBe(false);
+    // شرق 44.10 داخل الحزمة؟ لا: حد الحزمة الشرقي 44.10 نفسه، فما بعده خارج الاثنين.
+    expect(insideCoverage({ lat: 15.8, lon: 44.12 })).toBe(false);
   });
 
-  it('حدود النطاق مطابقة للمواصفات: 15°30–15°55 شمالًا و43°45–44°15 شرقًا', () => {
-    expect(COVERAGE.south).toBeCloseTo(15.5, 6);
-    expect(COVERAGE.north).toBeCloseTo(15 + 55 / 60, 6);
+  it('حدود النطاق مطابقة للقرار: 15.65–16.00 شمالًا و43.75–44.10 شرقًا', () => {
+    expect(COVERAGE.south).toBeCloseTo(15.65, 6);
+    expect(COVERAGE.north).toBeCloseTo(16, 6);
     expect(COVERAGE.west).toBeCloseTo(43.75, 6);
-    expect(COVERAGE.east).toBeCloseTo(44.25, 6);
+    expect(COVERAGE.east).toBeCloseTo(44.1, 6);
   });
 });
 
