@@ -17,3 +17,6 @@ android/app/src/main/assets/public/
 
 # ملفات الارتفاع الخام لا تُحفظ في المستودع (تُنزَّل بأمر fetch)
 data/dem/
+__pycache__/
+*.pyc
+.pytest_cache/
