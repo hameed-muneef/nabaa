@@ -45,8 +45,8 @@ describe('قرارات المراجعة', () => {
     saveDecision(decision(), storage);
     const loaded = loadDecisions(storage);
     expect(loaded).toHaveLength(1);
-    expect(loaded[0].reviewer).toBe('فاتح');
-    expect(loaded[0].decidedAt).toBe('2026-12-25T09:00:00Z');
+    expect(loaded[0]?.reviewer).toBe('فاتح');
+    expect(loaded[0]?.decidedAt).toBe('2026-12-25T09:00:00Z');
   });
 
   it('لا يمحو القرار السابق: التاريخ كامل والأحدث يُقرأ', () => {

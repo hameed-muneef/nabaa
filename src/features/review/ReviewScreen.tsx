@@ -63,6 +63,11 @@ function labelOf(outcome: string): string {
   return OUTCOME_LABELS[outcome as WellOutcome] ?? (outcome === 'unknown' ? 'غير معروف' : outcome);
 }
 
+function correctionsPhrase(count: number): string {
+  if (count <= 0) return '';
+  return count === 1 ? ' مع تصحيح حقل واحد' : ` مع تصحيح ${count} حقول`;
+}
+
 function shown(value: unknown): string {
   if (value === null || value === undefined || value === '') return 'غير مسجّل';
   return String(value);
@@ -92,6 +97,10 @@ export function ReviewScreen() {
 
   const latest = useMemo(() => latestByWell(decisions), [decisions]);
   const counts = useMemo(() => countByAction(decisions), [decisions]);
+  const unsyncedCount = useMemo(
+    () => [...latest.values()].filter((decision) => !decision.synced).length,
+    [latest],
+  );
 
   // القائمة المحفوظة تُعرض فورًا، ثم تُحدَّث من الخادم إن وصل.
   useEffect(() => {
@@ -177,7 +186,7 @@ export function ReviewScreen() {
     setEditing(null);
     setFlash(
       action === 'approved'
-        ? `اعتُمد السجل #${row.id} بدرجة «${verification === 'witnessed' ? 'مشهود' : 'موثّق'}»${corrections.length ? `، مع ${corrections.length} تصحيحًا محفوظًا` : ''}. محفوظ على الجهاز.`
+        ? `اعتُمد السجل #${row.id} بدرجة «${verification === 'witnessed' ? 'مشهود' : 'موثّق'}»${correctionsPhrase(corrections.length)}. محفوظ على هذا الجهاز.`
         : `رُفض السجل #${row.id}. يبقى ظاهرًا ويخرج من الأعداد. محفوظ على الجهاز.`,
     );
     void sync(row, action, verification, corrections, decision);
@@ -228,6 +237,12 @@ export function ReviewScreen() {
         <span>معتمد: {counts.approved}</span>
         <span>مرفوض: {counts.rejected}</span>
       </div>
+      {unsyncedCount > 0 && (
+        <p className="review__sync review__sync--pending">
+          {unsyncedCount} قرار محفوظ على هذا الجهاز فقط ولم يصل إلى الخادم. الحزمة تعرض ما وصل الخادم، فقد يبقى
+          عدد المعتمد فيها صفرًا حتى تُرسل.
+        </p>
+      )}
 
       <label className="review__field">
         <span>من يقرّر</span>
@@ -275,7 +290,14 @@ export function ReviewScreen() {
               <li key={row.id} className={`review__item${decision ? ' review__item--decided' : ''}`}>
                 <div className="review__head">
                   <span className="review__id">#{row.id}</span>
-                  <span className="chip">{labelOf(corrected.outcome)}</span>
+                  <span className="review__outcome">
+                    <span className="chip">{labelOf(corrected.outcome)}</span>
+                    {corrected.outcome && corrected.outcome !== 'unknown' && (
+                      <span className="review__outcome-raw" dir="ltr">
+                        {corrected.outcome}
+                      </span>
+                    )}
+                  </span>
                   <span className="review__coords" dir="ltr">
                     {row.lat.toFixed(5)}, {row.lon.toFixed(5)}
                   </span>
@@ -288,18 +310,42 @@ export function ReviewScreen() {
 
                 {isEditing ? (
                   <div className="review__edit">
-                    {EDITABLE_FIELDS.map((field) => (
-                      <label key={field} className="review__field review__field--inline">
-                        <span>{FIELD_LABELS[field]}</span>
-                        <input
-                          className="input"
-                          dir={field === 'notes' || field === 'outcome' ? 'rtl' : 'ltr'}
-                          value={draft[field] ?? ''}
-                          onChange={(event) => setDraft((current) => ({ ...current, [field]: event.target.value }))}
-                          placeholder="اتركه فارغًا إن كان غير معروف"
-                        />
-                      </label>
-                    ))}
+                    {EDITABLE_FIELDS.map((field) =>
+                      field === 'outcome' ? (
+                        <label key={field} className="review__field review__field--inline">
+                          <span>{FIELD_LABELS[field]}</span>
+                          <select
+                            className="input"
+                            value={draft.outcome ?? row.outcome}
+                            onChange={(event) =>
+                              setDraft((current) => ({ ...current, outcome: event.target.value }))
+                            }
+                          >
+                            {(Object.keys(OUTCOME_LABELS) as WellOutcome[]).map((key) => (
+                              <option key={key} value={key}>
+                                {OUTCOME_LABELS[key]}
+                              </option>
+                            ))}
+                          </select>
+                          <span className="review__hint" dir="ltr">
+                            القيمة المخزّنة: {draft.outcome ?? row.outcome}
+                          </span>
+                        </label>
+                      ) : (
+                        <label key={field} className="review__field review__field--inline">
+                          <span>{FIELD_LABELS[field]}</span>
+                          <input
+                            className="input"
+                            dir={field === 'notes' ? 'rtl' : 'ltr'}
+                            value={draft[field] ?? ''}
+                            onChange={(event) =>
+                              setDraft((current) => ({ ...current, [field]: event.target.value }))
+                            }
+                            placeholder="اتركه فارغًا إن كان غير معروف"
+                          />
+                        </label>
+                      ),
+                    )}
                     <p className="review__hint">الحقول الفارغة تُحفظ «غير مسجّل»، ولا تمنع الاعتماد.</p>
                   </div>
                 ) : (
@@ -350,14 +396,23 @@ export function ReviewScreen() {
                 {corrected.notes && <p className="review__notes">{corrected.notes}</p>}
 
                 {decision ? (
-                  <p className="review__decision">
-                    {decision.action === 'approved' ? 'اعتُمد' : 'رُفض'} بواسطة {decision.reviewer} في{' '}
-                    <span dir="ltr">{decision.decidedAt.slice(0, 16).replace('T', ' ')}</span>
-                    {decision.corrections.length > 0
-                      ? ` — بتصحيح ${decision.corrections.length} حقلًا (القيم السابقة محفوظة)`
-                      : ''}
-                    {decision.synced ? '' : ' — لم يُرسل إلى الخادم بعد'}
-                  </p>
+                  <>
+                    <p className="review__decision">
+                      {decision.action === 'approved' ? 'اعتُمد' : 'رُفض'} بواسطة {decision.reviewer} في{' '}
+                      <span dir="ltr">{decision.decidedAt.slice(0, 16).replace('T', ' ')}</span>
+                      {correctionsPhrase(decision.corrections.length)
+                        ? ` —${correctionsPhrase(decision.corrections.length)} (القيم السابقة محفوظة)`
+                        : ''}
+                    </p>
+                    {decision.synced ? (
+                      <p className="review__sync review__sync--ok">هذا القرار وصل إلى الخادم.</p>
+                    ) : (
+                      <p className="review__sync review__sync--pending">
+                        هذا القرار محفوظ على هذا الجهاز فقط ولم يصل إلى الخادم بعد. الحزمة تعرض ما وصل
+                        الخادم، فقد يبقى هذا البئر غير معتمد فيها حتى تُرسل.
+                      </p>
+                    )}
+                  </>
                 ) : null}
 
                 <div className="review__actions">
