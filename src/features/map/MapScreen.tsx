@@ -86,29 +86,6 @@ interface FieldWell {
   readonly distance_m: number;
 }
 
-/**
- * حلقة حول البئر: متقطّعة للادّعاء الذي لم يُراجَع، ومتصلة بعد الاعتماد.
- *
- * MapLibre لا يدعم إطارًا متقطّعًا على طبقة دوائر، فتُرسم الحلقتان صورتين على canvas
- * وتُستخدمان كأيقونتين في طبقة رمز فوق الدوائر.
- */
-function ringImage(dashed: boolean): ImageData | null {
-  const size = 48;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext('2d');
-  if (!context) return null;
-  context.clearRect(0, 0, size, size);
-  context.strokeStyle = 'rgba(20,20,20,0.85)';
-  context.lineWidth = 3;
-  if (dashed) context.setLineDash([6, 5]);
-  context.beginPath();
-  context.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2);
-  context.stroke();
-  return context.getImageData(0, 0, size, size);
-}
-
 const WELL_LABELS: Record<string, string> = {
   success: 'منتجة',
   dry: 'جافة',
@@ -284,54 +261,40 @@ export function MapScreen() {
     if (!map || !pkg || !surfaces) return;
 
     const addAll = () => {
-      if (!map.getSource('surface')) {
-        for (const [id, url, layerOpacity] of [
-          ['surface', surfaces.potential, calibrated ? 0.8 : 0.5],
-          ['subsidence-surface', surfaces.subsidence, 0.6],
-          ['slope-surface', surfaces.slope, 0.45],
-        ] as const) {
-          if (!url) continue;
-          map.addSource(id, { type: 'image', url, coordinates: surfaces.coordinates });
-          map.addLayer({
-            id,
-            type: 'raster',
-            source: id,
-            paint: {
-              'raster-opacity': layerOpacity,
-              'raster-fade-duration': 0,
-            },
-          });
-        }
-      }
-      for (const meta of DENSITY_LAYERS) {
-        const url = densityRef.current[meta.id];
-        if (!url || map.getSource(meta.id)) continue;
-        map.addSource(meta.id, { type: 'image', url, coordinates: DENSITY_CORNERS });
+      const addImageLayer = (id: string, url: string, opacity: number) => {
+        if (map.getSource(id)) return;
+        map.addSource(id, { type: 'image', url, coordinates: id === 'surface' || id === 'subsidence-surface' || id === 'slope-surface' ? surfaces.coordinates : DENSITY_CORNERS });
         map.addLayer({
-          id: meta.id,
+          id,
           type: 'raster',
-          source: meta.id,
-          paint: { 'raster-opacity': 1, 'raster-fade-duration': 0 },
+          source: id,
+          paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0 },
         });
-      }
+      };
+
+      // أسطح النموذج: صورة محسوبة سلفًا، لا تُحسب على الهاتف.
+      if (surfaces.potential) addImageLayer('surface', surfaces.potential, calibrated ? 0.8 : 0.5);
+      if (surfaces.subsidence) addImageLayer('subsidence-surface', surfaces.subsidence, 0.6);
+      if (surfaces.slope) addImageLayer('slope-surface', surfaces.slope, 0.45);
+
+      // الوحدة الصخرية تحت السطح: سياق يفسّر الشكل، لا يحلّ محله.
       if (!map.getSource('geology')) {
         map.addSource('geology', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-        map.addLayer({
-          id: 'geology',
-          type: 'fill',
-          source: 'geology',
-          paint: {
-            'fill-color': [
-              'match',
-              ['get', 'code'],
-              ...Object.entries(GEOLOGY_COLORS).flat(),
-              '#cccccc',
-            ],
-            'fill-opacity': 0.9,
-            'fill-outline-color': 'rgba(60,60,60,0.45)',
+        map.addLayer(
+          {
+            id: 'geology',
+            type: 'fill',
+            source: 'geology',
+            paint: {
+              'fill-color': ['match', ['get', 'code'], ...Object.entries(GEOLOGY_COLORS).flat(), '#cccccc'],
+              'fill-opacity': 0.9,
+              'fill-outline-color': 'rgba(60,60,60,0.45)',
+            },
           },
-        }, map.getLayer('surface') ? 'surface' : undefined);
+          map.getLayer('surface') ? 'surface' : undefined,
+        );
       }
+
       if (!map.getSource('structure')) {
         map.addSource('structure', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
         map.addLayer({
@@ -341,6 +304,7 @@ export function MapScreen() {
           paint: { 'line-color': '#5b2c6f', 'line-width': 1.4, 'line-dasharray': [2, 1] },
         });
       }
+
       if (!map.getSource('drainage')) {
         map.addSource('drainage', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
         map.addLayer({
@@ -350,6 +314,7 @@ export function MapScreen() {
           paint: { 'line-color': '#123a5c', 'line-width': 1.8, 'line-opacity': 0.9 },
         });
       }
+
       if (!map.getSource('coverage')) {
         const coverage = pkg.payload.coverage ?? pkg.payload.bbox;
         map.addSource('coverage', {
@@ -376,6 +341,7 @@ export function MapScreen() {
           paint: { 'line-color': '#1b4f72', 'line-width': 2, 'line-dasharray': [3, 2] },
         });
       }
+
       if (!map.getSource('reference')) {
         const points = pkg.payload.wellsReference?.points ?? [];
         map.addSource('reference', {
@@ -393,13 +359,11 @@ export function MapScreen() {
           id: 'reference',
           type: 'circle',
           source: 'reference',
-          paint: {
-            'circle-radius': 2.2,
-            'circle-color': '#6b7280',
-            'circle-opacity': 0.7,
-          },
+          paint: { 'circle-radius': 2.2, 'circle-color': '#6b7280', 'circle-opacity': 0.7 },
         });
       }
+
+      // الآبار فوق كل شيء: هي الجواب الذي يقرأه المستخدم أولًا.
       if (!map.getSource('wells')) {
         map.addSource('wells', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
         map.addLayer({
@@ -407,47 +371,29 @@ export function MapScreen() {
           type: 'circle',
           source: 'wells',
           paint: {
-            // الآبار الأربعة الشمالية داخل 200 م من بعضها، فنصف القطر يصغر في النظرة
-            // العامة كي لا تصير كتلة واحدة، ويكبر عند التقريب.
-            'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3.5, 11, 5, 13, 7.5],
-            'circle-stroke-width': 1,
-            'circle-stroke-color': '#ffffff',
-            // اللون من النتيجة المعلنة، والحالة تظهر في الحلقة لا في اللون.
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 4, 11, 5.5, 13, 8],
+            // الحالة تُقرأ من الامتلاء لا من شكل ثانٍ فوق الدائرة: المعتمد ممتلئ بلونه
+            // وإطاره أبيض رفيع، وغير المعتمد مفرّغ وإطاره بلون النتيجة وأعرض.
             'circle-color': [
-              'match',
-              ['get', 'outcome'],
-              'success', '#1e8449',
-              'dry', '#b03a2e',
-              'seasonalDry', '#ca6f1e',
-              'abandoned', '#7f8c8d',
-              '#2e86c1',
+              'case',
+              ['get', 'verified'],
+              ['match', ['get', 'outcome'], 'success', '#1e8449', 'dry', '#b03a2e', 'seasonalDry', '#ca6f1e', 'abandoned', '#7f8c8d', '#2e86c1'],
+              'rgba(255,255,255,0.92)',
+            ],
+            'circle-stroke-width': ['case', ['get', 'verified'], 1.2, 2.6],
+            'circle-stroke-color': [
+              'case',
+              ['get', 'verified'],
+              '#ffffff',
+              ['match', ['get', 'outcome'], 'success', '#1e8449', 'dry', '#b03a2e', 'seasonalDry', '#ca6f1e', 'abandoned', '#7f8c8d', '#2e86c1'],
             ],
           },
         });
-        const pendingRing = ringImage(true);
-        const verifiedRing = ringImage(false);
-        if (pendingRing) map.addImage('well-ring-pending', pendingRing);
-        if (verifiedRing) map.addImage('well-ring-verified', verifiedRing);
-        if (map.hasImage('well-ring-pending') && map.hasImage('well-ring-verified')) {
-          map.addLayer({
-            id: 'wells-status',
-            type: 'symbol',
-            source: 'wells',
-            layout: {
-              'icon-image': ['case', ['get', 'verified'], 'well-ring-verified', 'well-ring-pending'],
-              'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.22, 11, 0.3, 13, 0.44],
-              'icon-allow-overlap': true,
-              'icon-ignore-placement': true,
-            },
-          });
-        }
         map.on('click', 'wells', (event) => {
           const features = event.features ?? [];
           if (features.length === 0) return;
           const coordinates = (features[0].geometry as GeoJSON.Point).coordinates as [number, number];
-          // أكثر من سجل قد يقع في الموضع نفسه تقريبًا؛ نعرضها كلها لا الأول فقط.
-          const heading =
-            features.length > 1 ? `<em>${features.length} سجلات في هذا الموضع</em><br/>` : '';
+          const heading = features.length > 1 ? `<em>${features.length} سجلات في هذا الموضع</em><br/>` : '';
           const rows = features
             .map((feature) => {
               const status = feature.properties?.status ?? '';
@@ -467,7 +413,8 @@ export function MapScreen() {
           map.getCanvas().style.cursor = '';
         });
       }
-      // حالة الإظهار الحالية تُطبَّق فورًا بعد الإضافة، وإلا ظهرت كل الطبقات في البداية.
+
+      // صور الكثافة تُضاف حين تجهز (انظر الأثر أدناه)، وهنا تُطبَّق حالة الإظهار.
       const current = visibleRef.current ?? {};
       for (const [layerKey, stateKey] of Object.entries({
         surface: 'surface',
@@ -481,7 +428,6 @@ export function MapScreen() {
         'lineament-density-s2': 'lineament-density-s2',
         coverage: 'coverage',
         wells: 'wells',
-        'wells-status': 'wells',
         reference: 'reference',
       })) {
         if (map.getLayer(layerKey)) {
@@ -498,9 +444,7 @@ export function MapScreen() {
 
       // آبار وصلت قبل جاهزية الطبقات: تُرسم الآن، وإلا بقيت غير ظاهرة.
       if (wellsRef.current.length && map.getSource('wells')) {
-        (map.getSource('wells') as maplibregl.GeoJSONSource).setData(
-          wellsToGeoJson(wellsRef.current),
-        );
+        (map.getSource('wells') as maplibregl.GeoJSONSource).setData(wellsToGeoJson(wellsRef.current));
       }
 
       // النقر على الخريطة يختار نقطة
@@ -584,7 +528,6 @@ export function MapScreen() {
       'lineament-density-s2': 'lineament-density-s2',
       coverage: 'coverage',
       wells: 'wells',
-      'wells-status': 'wells',
       reference: 'reference',
     };
     for (const [key, layerId] of Object.entries(mapIds)) {
