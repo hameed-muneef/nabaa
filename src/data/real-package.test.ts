@@ -42,8 +42,8 @@ describe('real package (SRTM + GLiM)', () => {
     expect(assessment.kind).toBe('ranked');
     if (assessment.kind !== 'ranked') return;
     expect(assessment.candidates.length).toBeGreaterThan(0);
-    expect(assessment.candidates[0].confidence).toBe('low');
-    expect(assessment.candidates[0].reasons.length).toBeGreaterThan(0);
+    expect(assessment.candidates[0]?.confidence).toBe('low');
+    expect(assessment.candidates[0]?.reasons.length).toBeGreaterThan(0);
     expect(assessment.gaps.join(' ')).toContain('غير معايرة');
   });
 });

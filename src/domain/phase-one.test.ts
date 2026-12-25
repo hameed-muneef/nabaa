@@ -63,9 +63,9 @@ describe('استيراد CSV والتحقق منه', () => {
     expect(result.rows).toHaveLength(3);
     expect(result.accepted).toBe(1);
     expect(result.rejected).toBe(2);
-    expect(result.rows[0].line).toBe(2);
-    expect(result.rows[1].errors.join(' ')).toContain('حالة البئر');
-    expect(result.rows[2].errors.join(' ')).toContain('بلا موقع');
+    expect(result.rows[0]?.line).toBe(2);
+    expect(result.rows[1]?.errors.join(' ')).toContain('حالة البئر');
+    expect(result.rows[2]?.errors.join(' ')).toContain('بلا موقع');
   });
 
   it('يرفض منسوبًا بلا تاريخ قياس، وجافة بمنسوب', () => {
@@ -76,8 +76,8 @@ describe('استيراد CSV والتحقق منه', () => {
     ].join('\n');
     const result = parseWellsCsv(text);
     expect(result.accepted).toBe(0);
-    expect(result.rows[0].errors.join(' ')).toContain('تاريخ قياسه');
-    expect(result.rows[1].errors.join(' ')).toContain('جافة لا يكون لها منسوب');
+    expect(result.rows[0]?.errors.join(' ')).toContain('تاريخ قياسه');
+    expect(result.rows[1]?.errors.join(' ')).toContain('جافة لا يكون لها منسوب');
   });
 
   it('الدورة كاملة: ما يُصدَّر يُقرأ ثانية بنفس القيم', () => {
@@ -99,7 +99,7 @@ describe('استيراد CSV والتحقق منه', () => {
     ]);
     const result = parseWellsCsv(csv);
     expect(result.accepted).toBe(1);
-    const row = result.rows[0].value;
+    const row = result.rows[0]?.value;
     expect(row?.outcome).toBe('success');
     expect(row?.waterDepthM).toBe(80);
     expect(row?.yieldLps).toBe(3.5);

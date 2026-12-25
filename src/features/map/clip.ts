@@ -70,6 +70,7 @@ export function clipRing(ring: readonly Position[], box: ClipBBox): Position[] {
     for (let index = 0; index < input.length; index += 1) {
       const current = input[index];
       const previous = input[(index + input.length - 1) % input.length];
+      if (!current || !previous) continue;
       const currentIn = insideEdge(current, edge, box);
       const previousIn = insideEdge(previous, edge, box);
       if (currentIn) {
@@ -118,11 +119,15 @@ function clipSegment(a: Position, b: Position, box: ClipBBox): [Position, Positi
 export function clipLine(coordinates: readonly Position[], box: ClipBBox): Position[][] {
   const pieces: Position[][] = [];
   for (let index = 1; index < coordinates.length; index += 1) {
-    const clipped = clipSegment(coordinates[index - 1], coordinates[index], box);
+    const from = coordinates[index - 1];
+    const to = coordinates[index];
+    if (!from || !to) continue;
+    const clipped = clipSegment(from, to, box);
     if (!clipped) continue;
     const [start, end] = clipped;
     const last = pieces[pieces.length - 1];
-    if (last && Math.abs(last[last.length - 1][0] - start[0]) < EPS && Math.abs(last[last.length - 1][1] - start[1]) < EPS) {
+    const tail = last ? last[last.length - 1] : undefined;
+    if (last && tail && Math.abs(tail[0] - start[0]) < EPS && Math.abs(tail[1] - start[1]) < EPS) {
       last.push(end);
     } else {
       pieces.push([start, end]);

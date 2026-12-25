@@ -25,6 +25,10 @@ const valid: ValidatedSubmission = {
   depthM: 120,
   waterDepthM: 60,
   drilledOn: '2024',
+  waterLevelDate: null,
+  yieldLps: null,
+  rockType: null,
+  informationSource: null,
   note: 'بئر الجيران',
   contributorRef: null,
 };
@@ -79,6 +83,10 @@ describe('validateSubmission', () => {
       depthM: 80,
       waterDepthM: 95,
       drilledOn: null,
+      waterLevelDate: null,
+      yieldLps: null,
+      rockType: null,
+      informationSource: null,
       note: '',
       contributorRef: null,
     });

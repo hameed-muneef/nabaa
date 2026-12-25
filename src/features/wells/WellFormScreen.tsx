@@ -108,7 +108,7 @@ export function WellFormScreen() {
       contributorRef: null,
     });
     if (!result.ok) {
-      setErrors(result.errors);
+      setErrors([...result.errors]);
       return;
     }
     setErrors([]);
@@ -128,20 +128,25 @@ export function WellFormScreen() {
   }
 
   function exportCsv() {
+    // سجل بلا موقع لا يُكتب في الملف: لا يُخترع له موقع، ولا يُسقط بصمت.
+    const located = entries.flatMap((entry) => {
+      const { lat, lon } = entry.submission;
+      return lat === null || lon === null ? [] : [{ ...entry.submission, lat, lon }];
+    });
     const csv = wellsToCsv(
-      entries.map((entry) => ({
-        lat: entry.submission.lat,
-        lon: entry.submission.lon,
-        outcome: entry.submission.outcome,
-        depthM: entry.submission.depthM,
-        waterDepthM: entry.submission.waterDepthM,
-        waterLevelDate: entry.submission.waterLevelDate,
-        yieldLps: entry.submission.yieldLps,
-        rockType: entry.submission.rockType,
-        drilledOn: entry.submission.drilledOn,
-        note: entry.submission.note,
-        accuracyM: entry.submission.accuracyM,
-        informationSource: entry.submission.informationSource,
+      located.map((submission) => ({
+        lat: submission.lat,
+        lon: submission.lon,
+        outcome: submission.outcome,
+        depthM: submission.depthM,
+        waterDepthM: submission.waterDepthM,
+        waterLevelDate: submission.waterLevelDate,
+        yieldLps: submission.yieldLps,
+        rockType: submission.rockType,
+        drilledOn: submission.drilledOn,
+        note: submission.note,
+        accuracyM: submission.accuracyM,
+        informationSource: submission.informationSource,
       })),
     );
     if (typeof document === 'undefined') return;
@@ -377,8 +382,10 @@ export function WellFormScreen() {
               <li key={entry.id} className={`wells__entry wells__entry--${entry.state}`}>
                 <span className="wells__badge">{STATE_LABEL[entry.state]}</span>
                 <span>
-                  {OUTCOME_LABELS[entry.submission.outcome]} · {entry.submission.lat.toFixed(4)},{' '}
-                  {entry.submission.lon.toFixed(4)}
+                  {OUTCOME_LABELS[entry.submission.outcome]} ·{' '}
+                  {entry.submission.lat === null || entry.submission.lon === null
+                    ? 'بلا موقع'
+                    : `${entry.submission.lat.toFixed(4)}, ${entry.submission.lon.toFixed(4)}`}
                   {entry.submission.depthM ? ` · ${entry.submission.depthM} م` : ''}
                 </span>
                 {entry.lastError && <span className="wells__error-text">{entry.lastError}</span>}

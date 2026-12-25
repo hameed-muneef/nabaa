@@ -24,7 +24,9 @@ export interface DensityMeta {
 }
 
 /** الزوايا بأعلى/يمين/أسفل/يسار كما يريدها MapLibre: [خط الطول، خط العرض]. */
-export const DENSITY_CORNERS: ReadonlyArray<readonly [number, number]> = [
+import type { Corners } from './surfaces';
+
+export const DENSITY_CORNERS: Corners = [
   [43.74785, 15.99999],
   [44.09998, 16.00175],
   [44.10154, 15.64912],
@@ -71,7 +73,8 @@ function ramp(t: number): [number, number, number] {
     [125, 46, 62],
   ];
   const clamped = Math.max(0, Math.min(0.9999, t));
-  return stops[Math.floor(clamped * stops.length)];
+  const stop = stops[Math.floor(clamped * stops.length)];
+  return stop ?? stops[0] ?? [255, 247, 224];
 }
 
 /**
@@ -97,7 +100,7 @@ export async function densityImageUrl(meta: DensityMeta, opacity: number): Promi
   const span = meta.max - meta.min;
   const top = Math.max(meta.p95, meta.min + 1e-9);
   for (let index = 0; index < pixels.data.length; index += 4) {
-    const grey = pixels.data[index] / 255;
+    const grey = (pixels.data[index] ?? 0) / 255;
     const value = meta.min + grey * span;
     if (value <= meta.min + 1e-9) {
       pixels.data[index + 3] = 0;

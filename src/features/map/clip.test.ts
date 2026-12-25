@@ -50,8 +50,8 @@ describe('قصّ الأشكال على نطاق الحساب', () => {
       BOX,
     );
     expect(pieces).toHaveLength(1);
-    expect(pieces[0][0]).toEqual([0, 5]);
-    expect(pieces[0][1]).toEqual([10, 5]);
+    expect(pieces[0]?.[0]).toEqual([0, 5]);
+    expect(pieces[0]?.[1]).toEqual([10, 5]);
   });
 
   it('يقسّم الخط الخارج ثم الداخل إلى مقطعين', () => {
@@ -106,7 +106,7 @@ describe('قصّ الأشكال على نطاق الحساب', () => {
     };
     const clipped = clipGeoJsonToBBox(raw, BOX);
     expect(clipped.features).toHaveLength(1);
-    expect(clipped.features?.[0].properties?.code).toBe('vb');
+    expect(clipped.features?.[0]?.properties?.code).toBe('vb');
   });
 
   it('يرفض المدخل غير الصالح بدل أن يرمي', () => {

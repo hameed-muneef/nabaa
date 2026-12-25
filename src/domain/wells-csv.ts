@@ -100,7 +100,7 @@ export function parseWellsCsv(text: string): CsvParseResult {
   const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '');
   if (lines.length === 0) return { rows: [], accepted: 0, rejected: 0 };
 
-  const header = splitLine(lines[0]).map((cell) => cell.toLowerCase());
+  const header = splitLine(lines[0] ?? '').map((cell) => cell.toLowerCase());
   const hasHeader = header.includes('lat') && header.includes('lon');
   const columns = hasHeader ? header : [...CSV_COLUMNS];
   const body = hasHeader ? lines.slice(1) : lines;

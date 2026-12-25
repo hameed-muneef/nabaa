@@ -32,17 +32,40 @@ function canvasFor(pkg: RegionPackage): HTMLCanvasElement {
   return canvas;
 }
 
+/** قيمة كمية واحدة من مصفوفة مرتّبة. الفراغ يعطي صفرًا، والمؤشر محصور داخل المصفوفة. */
+function quantile(values: readonly number[], q: number): number {
+  if (values.length === 0) return 0;
+  const index = Math.min(values.length - 1, Math.max(0, Math.floor(q * values.length)));
+  return values[index] ?? 0;
+}
+
+/** زوايا الصورة الأربع. نوع رباعي ثابت كي لا يُقرأ مؤشر غير موجود. */
+export type Corners = readonly [
+  readonly [number, number],
+  readonly [number, number],
+  readonly [number, number],
+  readonly [number, number],
+];
+
+/** نسخة قابلة للتعديل كما يطلبها MapLibre، من زوايا ثابتة معروفة الطول. */
+export function mutableCorners(corners: Corners): [[number, number], [number, number], [number, number], [number, number]] {
+  return [
+    [corners[0][0], corners[0][1]],
+    [corners[1][0], corners[1][1]],
+    [corners[2][0], corners[2][1]],
+    [corners[3][0], corners[3][1]],
+  ];
+}
+
 /** صورة الأولوية: تدرّج متصل، والحجب الشديد يُترك شفافًا لا يُلوَّن. */
 export function potentialClassBreaks(pkg: RegionPackage): number[] {
   const potential = findLayer(pkg, 'potential');
   if (!potential) return [];
   const values = (potential["values"] as number[]).slice().sort((a, b) => a - b);
-  return [0.2, 0.4, 0.6, 0.8].map(
-    (q) => values[Math.min(values.length - 1, Math.floor(q * values.length))],
-  );
+  return [0.2, 0.4, 0.6, 0.8].map((q) => quantile(values, q));
 }
 
-export function potentialSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions): string | null {
+export function potentialSurfaceUrl(pkg: RegionPackage, _options: SurfaceOptions): string | null {
   if (typeof document === 'undefined') return null;
   const potential = findLayer(pkg, 'potential');
   if (!potential) return null;
@@ -69,7 +92,9 @@ export function potentialSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions)
         POTENTIAL_CLASSES.length - 1,
         breaks.filter((limit) => value >= limit).length,
       );
-      const [r, g, b] = POTENTIAL_CLASSES[klass];
+      const colour = POTENTIAL_CLASSES[klass];
+      if (!colour) continue;
+      const [r, g, b] = colour;
       image.data[index] = r;
       image.data[index + 1] = g;
       image.data[index + 2] = b;
@@ -88,7 +113,7 @@ export function potentialSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions)
  * الترتيب النسبي، والمفتاح يطبع الفواصل كي لا يُقرأ اللون بلا رقم.
  */
 /** صورة الهبوط: أصفر للمتوسط، أحمر للشديد، وشفاف حيث لا هبوط. */
-export function subsidenceSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions): string | null {
+export function subsidenceSurfaceUrl(pkg: RegionPackage, _options: SurfaceOptions): string | null {
   if (typeof document === 'undefined') return null;
   const layer = findLayer(pkg, 'subsidence');
   if (!layer) return null;
@@ -120,9 +145,7 @@ export function slopeBreaks(pkg: RegionPackage): number[] {
   const layer = findLayer(pkg, 'slope');
   if (!layer) return [];
   const sorted = (layer["values"] as number[]).slice().sort((a, b) => a - b);
-  return [0.2, 0.4, 0.6, 0.8].map(
-    (q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))],
-  );
+  return [0.2, 0.4, 0.6, 0.8].map((q) => quantile(sorted, q));
 }
 
 /** ألوان الفئات الخمس من الأشد انحدارًا (فاتح) إلى الأقل انحدارًا (غامق). */
@@ -135,7 +158,7 @@ const SLOPE_CLASSES: readonly [number, number, number][] = [
 ];
 
 /** صورة الانحدار: خمس فئات كمية، والخلايا المحجوبة تُترك شفافة. */
-export function slopeSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions): string | null {
+export function slopeSurfaceUrl(pkg: RegionPackage, _options: SurfaceOptions): string | null {
   if (typeof document === 'undefined') return null;
   const layer = findLayer(pkg, 'slope');
   if (!layer) return null;
@@ -159,7 +182,9 @@ export function slopeSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions): st
         SLOPE_CLASSES.length - 1,
         breaks.filter((limit) => value >= limit).length,
       );
-      const [r, g, b] = SLOPE_CLASSES[klass];
+      const colour = SLOPE_CLASSES[klass];
+      if (!colour) continue;
+      const [r, g, b] = colour;
       image.data[index] = r;
       image.data[index + 1] = g;
       image.data[index + 2] = b;
@@ -176,12 +201,10 @@ export function potentialBreaks(pkg: RegionPackage): number[] {
   const potential = findLayer(pkg, 'potential');
   if (!potential) return [];
   const values = (potential["values"] as number[]).slice().sort((a, b) => a - b);
-  return Array.from({ length: 9 }, (_, index) =>
-    values[Math.min(values.length - 1, Math.floor((index / 9) * values.length))],
-  );
+  return Array.from({ length: 9 }, (_, index) => quantile(values, index / 9));
 }
 
-export function bboxCoordinates(pkg: RegionPackage): [[number, number], [number, number], [number, number], [number, number]] {
+export function bboxCoordinates(pkg: RegionPackage): Corners {
   const { west, south, east, north } = pkg.payload.bbox;
   return [
     [west, north],

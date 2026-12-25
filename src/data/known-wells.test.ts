@@ -149,7 +149,7 @@ describe('ذاكرة قائمة الآبار', () => {
     saveWellsCache(rows);
     const cached = loadWellsCache();
     expect(cached?.rows).toHaveLength(1);
-    expect(cached?.rows[0].depth_m).toBe(300);
+    expect(cached?.rows[0]?.depth_m).toBe(300);
     expect(typeof cached?.at).toBe('string');
   });
 

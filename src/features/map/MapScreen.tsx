@@ -17,6 +17,7 @@ import { DENSITY_CORNERS, DENSITY_LAYERS, densityImageUrl } from './density';
 import {
   bboxCoordinates,
   potentialClassBreaks,
+  mutableCorners,
   potentialSurfaceUrl,
   slopeBreaks,
   slopeSurfaceUrl,
@@ -289,7 +290,15 @@ export function MapScreen() {
     const addAll = () => {
       const addImageLayer = (id: string, url: string, opacity: number) => {
         if (map.getSource(id)) return;
-        map.addSource(id, { type: 'image', url, coordinates: id === 'surface' || id === 'subsidence-surface' || id === 'slope-surface' ? surfaces.coordinates : DENSITY_CORNERS });
+        map.addSource(id, {
+          type: 'image',
+          url,
+          coordinates: mutableCorners(
+            id === 'surface' || id === 'subsidence-surface' || id === 'slope-surface'
+              ? surfaces.coordinates
+              : DENSITY_CORNERS,
+          ),
+        });
         map.addLayer({
           id,
           type: 'raster',
@@ -312,7 +321,8 @@ export function MapScreen() {
             type: 'fill',
             source: 'geology',
             paint: {
-              'fill-color': ['match', ['get', 'code'], ...Object.entries(GEOLOGY_COLORS).flat(), '#cccccc'],
+              // نوع MapLibre لا يعبّر عن قائمة تُبنى وقت التشغيل؛ الشكل يفحصه محلّل MapLibre عند التحميل.
+              'fill-color': ['match', ['get', 'code'], ...Object.entries(GEOLOGY_COLORS).flat(), '#cccccc'] as unknown as maplibregl.ExpressionSpecification,
               'fill-opacity': 0.9,
               'fill-outline-color': 'rgba(60,60,60,0.45)',
             },
@@ -417,8 +427,9 @@ export function MapScreen() {
         });
         map.on('click', 'wells', (event) => {
           const features = event.features ?? [];
-          if (features.length === 0) return;
-          const coordinates = (features[0].geometry as GeoJSON.Point).coordinates as [number, number];
+          const first = features[0];
+          if (!first) return;
+          const coordinates = (first.geometry as GeoJSON.Point).coordinates as [number, number];
           const heading = features.length > 1 ? `<em>${features.length} سجلات في هذا الموضع</em><br/>` : '';
           const rows = features
             .map((feature) => {
@@ -494,7 +505,7 @@ export function MapScreen() {
       const url = density[meta.id];
       if (!url) continue;
       if (!map.getSource(meta.id)) {
-        map.addSource(meta.id, { type: 'image', url, coordinates: DENSITY_CORNERS });
+        map.addSource(meta.id, { type: 'image', url, coordinates: mutableCorners(DENSITY_CORNERS) });
         map.addLayer({
           id: meta.id,
           type: 'raster',
@@ -502,8 +513,9 @@ export function MapScreen() {
           paint: { 'raster-opacity': 1, 'raster-fade-duration': 0 },
         });
       }
-      if (map.getLayer(meta.id)) {
-        map.setLayoutProperty(meta.id, 'visibility', visibleRef.current[meta.id] ? 'visible' : 'none');
+      const visibleNow = visibleRef.current;
+      if (map.getLayer(meta.id) && visibleNow) {
+        map.setLayoutProperty(meta.id, 'visibility', visibleNow[meta.id] ? 'visible' : 'none');
       }
     }
   }, [density]);
