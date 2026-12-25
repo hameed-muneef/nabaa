@@ -73,3 +73,36 @@ describe('Amran pilot package', () => {
     }
   });
 });
+
+describe('USGS 1980 calibration context', () => {
+  const parsed = parsePackage(JSON.parse(RAW));
+
+  it('loads the published survey with zero coordinates and keeps it out of any spatial use', () => {
+    if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+    const context = parsed.pkg.payload.calibrationContext;
+    expect(context).toBeDefined();
+    if (!context) return;
+    expect(context.notWellRecords).toBe(true);
+    expect(context.records).toBe(context.recordsData.length);
+    expect(context.withCoordinates).toBe(0);
+    for (const record of context.recordsData) {
+      expect(record.lat).toBeNull();
+      expect(record.lon).toBeNull();
+    }
+  });
+
+  it('never invents an outcome: ambiguous statuses stay null and flagged', () => {
+    if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+    const context = parsed.pkg.payload.calibrationContext;
+    if (!context) throw new Error('no context');
+    const flagged = context.recordsData.filter((record) => record.statusAmbiguous);
+    expect(flagged.length).toBe(context.ambiguousHeld);
+    for (const record of flagged) {
+      expect(record.outcome).toBeNull();
+    }
+    const allowed = new Set(['success', 'dry', 'abandoned', null]);
+    for (const record of context.recordsData) {
+      expect(allowed.has(record.outcome)).toBe(true);
+    }
+  });
+});

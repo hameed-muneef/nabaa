@@ -224,6 +224,35 @@ export function AssessmentScreen({ query }: AssessmentScreenProps) {
             <li key={item}>{item}</li>
           ))}
         </ul>
+        {state.pkg.payload.calibrationContext ? (
+          <div className="survey">
+            <h3 className="report__subtitle">مسح منشور 1974–1978 (منفصل عن سجلات NWRMIS وعن بلاغات المستخدمين)</h3>
+            <p className="report__text">
+              {`${state.pkg.payload.calibrationContext.records} سجلًا من USGS OFR 80-774، منها ${
+                state.pkg.payload.calibrationContext.recordsFromTable5 ?? 0
+              } من الجدول 5 و${state.pkg.payload.calibrationContext.recordsFromNarrative ?? 0} من الحفر الاختبارية.`}
+            </p>
+            <p className="report__text">
+              <strong>
+                {`ولا سجل منها بإحداثيات: ${state.pkg.payload.calibrationContext.withCoordinates ?? 0} من ${
+                  state.pkg.payload.calibrationContext.records
+                }.`}
+              </strong>{' '}
+              فالسجلات وصفية فقط، ولا يدخل أي منها أي حساب مكاني.
+            </p>
+            {state.pkg.payload.calibrationContext.byOutcome ? (
+              <p className="report__text">
+                {`الحالات كما نصّ عليها المصدر: ${state.pkg.payload.calibrationContext.byOutcome.success} ناجحة، و${state.pkg.payload.calibrationContext.byOutcome.dry} جافة، و${state.pkg.payload.calibrationContext.byOutcome.abandoned} مهجورة، و${state.pkg.payload.calibrationContext.byOutcome.unknown} بلا حالة منصوصة.`}
+              </p>
+            ) : null}
+            {state.pkg.payload.calibrationContext.ambiguousHeld ? (
+              <p className="report__text">
+                {`${state.pkg.payload.calibrationContext.ambiguousHeld} سجلًا بحالة ملتبسة تُركت بلا تصنيف بدل تخمينها.`}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
         <ul className="plain-list">
           {ar.published.sources.map((source) => (
             <li key={source}>

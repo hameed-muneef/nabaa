@@ -113,19 +113,36 @@ export interface CalibrationContext {
   readonly notWellRecords: true;
   readonly rule: string;
   readonly gaps: string;
+  readonly withCoordinates?: number;
+  readonly recordsFromTable5?: number;
+  readonly recordsFromNarrative?: number;
+  readonly ambiguousHeld?: number;
+  readonly byOutcome?: {
+    readonly success: number;
+    readonly dry: number;
+    readonly abandoned: number;
+    readonly unknown: number;
+  };
   readonly recordsData: readonly {
     readonly wellRef: string;
     readonly localityText: string | null;
     readonly lat: number | null;
     readonly lon: number | null;
     readonly drilledYear: number | null;
+    readonly drilledYearRaw?: string | null;
     readonly totalDepthM: number | null;
     readonly staticLevelM: number | null;
     readonly yieldLps: number | null;
     readonly specificConductanceUScm: number | null;
     readonly outcome: string | null;
+    readonly statusRaw?: string | null;
+    readonly statusAmbiguous?: boolean;
     readonly rockType: string | null;
     readonly note: string | null;
+    readonly qualifiers?: readonly string[];
+    readonly page?: string | null;
+    readonly recordType?: string | null;
+    readonly parseFlag?: string | null;
   }[];
 }
 
