@@ -136,6 +136,28 @@ class FileStore:
         self._write(data)
         return Contribution(**target), well_id
 
+    def amend(self, contribution_id: int, changes: dict[str, Any],
+              reviewer: str, note: str | None) -> Contribution | None:
+        """تعديل سجل ما زال في الانتظار: يُحفظ من عدّله ومتى، ولا يُعدَّل سجل مُراجَع."""
+        data = self._read()
+        target = None
+        for row in data["contributions"]:
+            if row["id"] == contribution_id:
+                target = row
+                break
+        if target is None:
+            return None
+        if target["status"] != "pending":
+            raise ValueError("لا يُعدَّل سجل بعد مراجعته؛ أنشئ سجلًا جديدًا بدلًا منه.")
+        for key, value in changes.items():
+            target[key] = value
+        target["reviewer"] = reviewer
+        target["reviewed_at"] = _now()
+        if note:
+            target["review_note"] = note
+        self._write(data)
+        return Contribution(**target)
+
     def counts(self) -> dict[str, int]:
         data = self._read()
         pending = sum(1 for row in data["contributions"] if row["status"] == "pending")

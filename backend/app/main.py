@@ -164,6 +164,56 @@ def verify_well(
     return {"id": contribution.id, "status": contribution.status, "well_id": well_id}
 
 
+class AmendIn(BaseModel):
+    """تعديل جزئي لسجل في الانتظار. لا يقبل تغيير النتيجة ولا الموقع."""
+
+    reviewer: str
+    depth_m: float | None = None
+    static_level_m: float | None = None
+    drilled_on: str | None = None
+    elevation_m: float | None = None
+    notes: str | None = None      # ملاحظة السجل نفسه
+    note: str | None = None       # ملاحظة المراجعة
+
+
+@app.patch("/api/v1/admin/wells/{contribution_id}")
+def amend_well(
+    contribution_id: int,
+    payload: AmendIn,
+    x_admin_token: str | None = Header(default=None),
+) -> dict:
+    expected = os.environ.get("NABAA_ADMIN_TOKEN")
+    if not expected:
+        raise HTTPException(status_code=503, detail="التعديل الإداري معطَّل: لم يُضبط NABAA_ADMIN_TOKEN.")
+    if x_admin_token != expected:
+        raise HTTPException(status_code=403, detail="رمز إداري غير صحيح")
+
+    changes = {
+        key: value
+        for key, value in payload.model_dump().items()
+        if key not in ("reviewer", "note") and value is not None
+    }
+    if not changes:
+        raise HTTPException(status_code=422, detail="لا تغييرات في الطلب")
+    try:
+        updated = wells_module.store().amend(contribution_id, changes, payload.reviewer, payload.note)
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error))
+    if updated is None:
+        raise HTTPException(status_code=404, detail="لا مساهمة بهذا المعرّف")
+    return {
+        "id": updated.id,
+        "status": updated.status,
+        "depth_m": updated.depth_m,
+        "drilled_on": updated.drilled_on,
+        "static_level_m": updated.static_level_m,
+        "elevation_m": updated.elevation_m,
+        "notes": updated.notes,
+        "reviewer": updated.reviewer,
+        "reviewed_at": updated.reviewed_at,
+    }
+
+
 @app.get("/api/v1/packs/latest")
 def packs_latest(basin: str) -> dict:
     """أحدث حزمة لحوض: المانيفست كاملًا، لأنه عقد البيانات الذي يقرأه التطبيق."""
