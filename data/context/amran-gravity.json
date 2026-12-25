@@ -1,0 +1,30 @@
+{
+  "dataset": "GGMplus V1.0 (2013), Curtin University",
+  "citation": "Hirt, Claessens, Fecher, Kuhn, Pail, Rexer (2013), doi:10.1002/grl.50838",
+  "file": "N15E040.ga",
+  "file_bytes": 25000000,
+  "format": "int32 big-endian، 0.1 mGal، 2500×2500، الصفوف من الجنوب للشمال",
+  "licence": "مجاني للبحث من موقع Curtin (ddfe.curtin.edu.au) مع الاستشهاد",
+  "resolution_deg": 0.002,
+  "resolution_m": 220,
+  "bbox": {
+    "west": 43.7,
+    "south": 15.65,
+    "east": 44.1,
+    "north": 16.15
+  },
+  "grid": {
+    "width": 201,
+    "height": 251
+  },
+  "raw_field_mGal": {
+    "min": 978540.4,
+    "max": 978601.3,
+    "mean": 978573.5,
+    "valid_cells": 37796,
+    "empty_cells": 12655
+  },
+  "reduction": "لم تُطبَّق تصفية موثوقة: طرح الجاذبية الطبيعية (Somigliana) ثم تصحيح الهواء الحر أعطى شذوذًا غير معقول، فالقيم الخام لا تُقرأ كشذوذ بوجيه أو هواء حر.",
+  "role": "إرشاد إقليمي فقط بعد تصفية رسمية؛ غير مستخدم في الترتيب",
+  "status": "متاح ومحمّل، غير مفسَّر، وغير مضاف كطبقة في الحزمة"
+}

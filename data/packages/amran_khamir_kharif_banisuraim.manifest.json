@@ -3,9 +3,9 @@
   "region_name_ar": "حوض عمران: خمر، خارف، بني صريم",
   "schema_version": 1,
   "package_version": "2026-12-25-pilot",
-  "built_at": "2026-12-25T02:40:15Z",
-  "checksum": "5c4bf1243f75877e0624c3653faaa27235cf0fb1d0ffb95a7a1edc3361ae7b5e",
-  "bytes": 2015092,
+  "built_at": "2026-12-25T02:52:27Z",
+  "checksum": "11e325178c3bb83627462def459dd3f602bcbc0fbe52d2341fd224aa0d6f66ef",
+  "bytes": 2292159,
   "bbox": {
     "west": 43.7,
     "south": 15.65,
@@ -128,6 +128,17 @@
       "empty_cells_filled": 0
     },
     {
+      "key": "structure",
+      "label_ar": "القرب من فوالق محتملة وخطوط هيكلية",
+      "kind": "factor",
+      "source": "خطوط مستخرجة آليًا من SRTM (Canny + Hough احتمالي، تصفية بطول ≥ 2 كم)، مدمجة مع GEM Global Active Faults (CC BY-SA)",
+      "data_freshness_date": "2026-12-25",
+      "resolution_m": "خطوط من DEM 120 م (طول وسيط ~3 كم)",
+      "gaps": "«فوالق محتملة وخطوط هيكلية»، لا فوالق مرسومة: قد تكون حدود وحدات صخرية أو خطوط تصريف. GEM النشطة لا تحوي أي فالق داخل هذه النافذة، فكل ما هنا مستخرج من التضاريس.",
+      "normalised": null,
+      "empty_cells_filled": 0
+    },
+    {
       "key": "terrain-hazard",
       "label_ar": "لا تحفر: انحدار شديد",
       "kind": "mask",
@@ -139,6 +150,29 @@
       "empty_cells_filled": 0
     }
   ],
+  "structure": {
+    "lineaments": 134,
+    "gem_active_faults_in_window": 0,
+    "source": "خطوط مستخرجة آليًا من SRTM (Canny + Hough احتمالي، تصفية بطول ≥ 2 كم)، مدمجة مع GEM Global Active Faults (CC BY-SA)",
+    "caveat": "«فوالق محتملة وخطوط هيكلية»، لا فوالق مرسومة: قد تكون حدود وحدات صخرية أو خطوط تصريف. GEM النشطة لا تحوي أي فالق داخل هذه النافذة، فكل ما هنا مستخرج من التضاريس."
+  },
+  "context": {
+    "gravity": {
+      "dataset": "GGMplus V1.0 (2013), Curtin University",
+      "citation": "Hirt, Claessens, Fecher, Kuhn, Pail, Rexer (2013), doi:10.1002/grl.50838",
+      "resolution_m": 220,
+      "raw_field_mGal": {
+        "min": 978540.4,
+        "max": 978601.3,
+        "mean": 978573.5,
+        "valid_cells": 37796,
+        "empty_cells": 12655
+      },
+      "status": "متاح ومحمّل، غير مفسَّر، وغير مضاف كطبقة في الحزمة",
+      "role": "إرشاد إقليمي فقط بعد تصفية رسمية؛ غير مستخدم في الترتيب",
+      "reduction": "لم تُطبَّق تصفية موثوقة: طرح الجاذبية الطبيعية (Somigliana) ثم تصحيح الهواء الحر أعطى شذوذًا غير معقول، فالقيم الخام لا تُقرأ كشذوذ بوجيه أو هواء حر."
+    }
+  },
   "not_built": [
     {
       "key": "subsidence",
@@ -149,8 +183,8 @@
       "reason": "خدمة GWR العامة لا تحوي أي سجل حفر داخل نافذة عمران (أقصى شمال 15.88°)."
     },
     {
-      "key": "faults",
-      "reason": "لا خريطة صدوع رقمية مفتوحة لهذه النافذة؛ لم تُقدَّر بديلًا."
+      "key": "mapped-faults",
+      "reason": "GEM Global Active Faults لا تحوي أي فالق داخل النافذة (تحقق من الملف الكامل: صفر تقاطع). الموجود طبقة «فوالق محتملة وخطوط هيكلية» مستخرجة من DEM، وليست فوالق مرسومة."
     }
   ]
 }

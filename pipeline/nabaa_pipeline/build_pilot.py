@@ -28,6 +28,7 @@ from .gee_layers import (
 )
 from .geology import GLIM_LEVEL1, load_geojson, rasterize
 from .package import PERMIT_NOTICE, build_package, validate_package, write_package
+from .structure import load_structure, proximity_grid
 
 REGION_ID = "amran_khamir_kharif_banisuraim"
 NAME_AR = "حوض عمران: خمر، خارف، بني صريم"
@@ -37,13 +38,23 @@ SCALE_M = 170
 
 # أوزان يضعها الخبير، لا معايرة: تُعلن كذلك في المانيفست وفي فجوات كل طبقة.
 WEIGHTS = [
-    {"key": "geology", "weight": 0.30},
-    {"key": "ndvi", "weight": 0.20},
-    {"key": "vv-db", "weight": 0.15},
-    {"key": "rain", "weight": 0.15},
-    {"key": "slope", "weight": 0.10},
+    {"key": "geology", "weight": 0.25},
+    {"key": "structure", "weight": 0.15},
+    {"key": "ndvi", "weight": 0.15},
+    {"key": "vv-db", "weight": 0.10},
+    {"key": "rain", "weight": 0.10},
+    {"key": "slope", "weight": 0.15},
     {"key": "relief", "weight": 0.10},
 ]
+
+STRUCTURE_SOURCE = (
+    "خطوط مستخرجة آليًا من SRTM (Canny + Hough احتمالي، تصفية بطول ≥ 2 كم)، "
+    "مدمجة مع GEM Global Active Faults (CC BY-SA)"
+)
+STRUCTURE_GAPS = (
+    "«فوالق محتملة وخطوط هيكلية»، لا فوالق مرسومة: قد تكون حدود وحدات صخرية أو خطوط تصريف. "
+    "GEM النشطة لا تحوي أي فالق داخل هذه النافذة، فكل ما هنا مستخرج من التضاريس."
+)
 
 
 def normalise(values: list[float | None]) -> tuple[list[int], float, float]:
@@ -73,6 +84,26 @@ def fill_missing(values: list[float | None], width: int, height: int) -> list[fl
                         neighbours.append(candidate)
         filled[index] = sum(neighbours) / len(neighbours) if neighbours else 0.0
     return [float(v) for v in filled]
+
+
+def _context_block() -> dict:
+    """بيانات إقليمية متاحة لكنها لا تدخل الترتيب، وتُعلن كذلك صراحة."""
+    path = os.path.join("data", "context", "amran-gravity.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as handle:
+        gravity = json.load(handle)
+    return {
+        "gravity": {
+            "dataset": gravity.get("dataset"),
+            "citation": gravity.get("citation"),
+            "resolution_m": gravity.get("resolution_m"),
+            "raw_field_mGal": gravity.get("raw_field_mGal"),
+            "status": gravity.get("status"),
+            "role": gravity.get("role"),
+            "reduction": gravity.get("reduction"),
+        }
+    }
 
 
 def main() -> int:
@@ -205,6 +236,18 @@ def main() -> int:
         "1:3,750,000 (كيلومترات لكل مضلع)",
         "مقياس 1:3,750,000: الخلية تأخذ صنف المضلع الذي يقع فيه مركزها؛ لا عمق ولا سماكة ولا تشقق مقيس.",
     )
+    structure_path = os.path.join("data", "structure", f"amran-structure.geojson")
+    segments = load_structure(structure_path)
+    add_layer(
+        "structure",
+        "القرب من فوالق محتملة وخطوط هيكلية",
+        "factor",
+        proximity_grid(segments, BBOX, width, height),
+        STRUCTURE_SOURCE,
+        today,
+        "خطوط من DEM 120 م (طول وسيط ~3 كم)",
+        STRUCTURE_GAPS,
+    )
     add_layer(
         "terrain-hazard",
         "لا تحفر: انحدار شديد",
@@ -314,6 +357,13 @@ def main() -> int:
             }
             for layer in layers
         ],
+        "structure": {
+            "lineaments": len(segments),
+            "gem_active_faults_in_window": sum(1 for seg in segments if seg["source"] == "gem-active-fault"),
+            "source": STRUCTURE_SOURCE,
+            "caveat": STRUCTURE_GAPS,
+        },
+        "context": _context_block(),
         "not_built": [
             {
                 "key": "subsidence",
@@ -324,8 +374,12 @@ def main() -> int:
                 "reason": "خدمة GWR العامة لا تحوي أي سجل حفر داخل نافذة عمران (أقصى شمال 15.88°).",
             },
             {
-                "key": "faults",
-                "reason": "لا خريطة صدوع رقمية مفتوحة لهذه النافذة؛ لم تُقدَّر بديلًا.",
+                "key": "mapped-faults",
+                "reason": (
+                    "GEM Global Active Faults لا تحوي أي فالق داخل النافذة (تحقق من الملف الكامل: "
+                    "صفر تقاطع). الموجود طبقة «فوالق محتملة وخطوط هيكلية» مستخرجة من DEM، "
+                    "وليست فوالق مرسومة."
+                ),
             },
         ],
     }
