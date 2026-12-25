@@ -1,0 +1,13 @@
+{
+  "basin_id": "amran_khamir_kharif_banisuraim",
+  "ran_at": "2026-12-25T02:39:54Z",
+  "wells_total": 0,
+  "wells_success": 0,
+  "wells_dry": 0,
+  "folds": 0,
+  "status": "insufficient_wells",
+  "metrics": null,
+  "weights": null,
+  "confidence_cap": "low",
+  "note_ar": "لا معايرة: 0 بئرًا موثّقًا (نجاح 0، جاف 0). المطلوب 20 على الأقل، و5 من كل صنف. الأوزان تبقى كما وضعها الخبير، والثقة لا تتجاوز «منخفضة»."
+}
