@@ -6,7 +6,11 @@
 
 from __future__ import annotations
 
+import io
 import os
+import urllib.request
+
+import numpy as np
 
 PROJECT = "nabaa-518802"
 SERVICE_ACCOUNT = "nabaa-pipeline@nabaa-518802.iam.gserviceaccount.com"
@@ -76,34 +80,41 @@ def chirps_total_image(ee, geom):
     )
 
 
-def sample_cells(image, geom, bbox: dict, width: int, height: int, scale_m: int):
-    """يعيد متوسط كل خلية من بكسلات الصورة، وعدد الخلايا التي لم تصلها قيمة.
+def sample_cells(image, geom, bbox: dict, width: int, height: int, scale_m: int | None = None):
+    """يقرأ شبكة الطبقة بطلب تنزيل واحد بأبعاد الحزمة نفسها.
 
-    نستخدم sampleRectangle على صورة مُسقَطة بمقياس معروف، فتصل المصفوفة
-    مرتبة (شمال→جنوب، غرب→شرق) ونوزّعها على شبكة الحزمة بنسبة الأبعاد.
+    كان هذا الدالة تستخدم sampleRectangle، وهي تُعيد مصفوفة بأبعاد تختارها Earth Engine
+    ثم تُوزَّع على شبكة الحزمة بالفهرسة int(r * height / rows). النتيجة أن خلايا تقع على
+    حدود تقسيم الطلب لم يكن لها مصدر، فبقيت صفرية أو مُلئت لاحقًا، وظهرت كخطوط انخفاض
+    عند أرباع الشبكة (الأعمدة 66 و133 و200، والصفوف 83 و166 و249 من 267×333). قِيست
+    في الحزمة: العمود أقل من جاريه في 99% من الصفوف، والصف أقل من جاريه في 98% من
+    الأعمدة، في أربع طبقات من Earth Engine فقط، ولا شيء منها في الطبقات المحلية.
+
+    getDownloadURL بأبعاد صريحة يعيد مصفوفة واحدة على الشبكة المطلوبة بلا تقسيم،
+    فلا توجد حدود داخلية أصلًا. الصورة تُقنَّع بـ -9999 كي تُعدّ الخلايا الفارغة.
     """
-    projected = image.unmask(-9999.0).reproject(crs="EPSG:4326", scale=scale_m)
     band = image.bandNames().getInfo()[0]
-    props = projected.sampleRectangle(region=geom).getInfo()["properties"]
-    matrix = props[band]
-    rows = len(matrix)
-    cols = len(matrix[0]) if rows else 0
-    if not rows or not cols:
-        raise SystemExit(f"الصورة {band} أعادت مصفوفة فارغة.")
-
-    totals = [0.0] * (width * height)
-    counts = [0] * (width * height)
-    for r in range(rows):
-        line = min(height - 1, int(r * height / rows))
-        for c in range(cols):
-            value = matrix[r][c]
-            if value is None or float(value) == -9999.0:
-                continue
-            col = min(width - 1, int(c * width / cols))
-            index = line * width + col
-            totals[index] += float(value)
-            counts[index] += 1
-
-    values = [round(totals[i] / counts[i], 4) if counts[i] else None for i in range(width * height)]
-    missing = sum(1 for count in counts if count == 0)
+    url = image.unmask(-9999.0).getDownloadURL(
+        {
+            "region": geom,
+            "dimensions": f"{width}x{height}",
+            "crs": "EPSG:4326",
+            "format": "NPY",
+        }
+    )
+    payload = urllib.request.urlopen(url, timeout=300).read()
+    matrix = np.load(io.BytesIO(payload))[band]
+    rows, cols = matrix.shape
+    if rows != height or cols != width:
+        raise SystemExit(f"الشبكة العائدة {cols}×{rows} لا تطابق المطلوبة {width}×{height}.")
+    values: list[float | None] = []
+    missing = 0
+    for row in matrix:
+        for value in row:
+            number = float(value)
+            if not np.isfinite(number) or number == -9999.0:
+                values.append(None)
+                missing += 1
+            else:
+                values.append(round(number, 4))
     return values, missing

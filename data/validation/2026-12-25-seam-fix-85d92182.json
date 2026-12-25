@@ -1,0 +1,45 @@
+{
+  "ran_at": "2026-12-25T05:52:02Z",
+  "label": "seam-fix",
+  "package_checksum": "85d92182897baf13da6ca8944f5041a56686a53b8451d43955de4e3d88f40f7d",
+  "package_region": "amran_khamir_kharif_banisuraim",
+  "git_head": "6745dad12864a4bd4a66729f55066d18c09a3529",
+  "wells_file": "staging.json",
+  "wells_total": 6,
+  "wells_scored": 6,
+  "wells_skipped_outside_package": 0,
+  "context_records_with_outcome_but_no_coordinates": 25,
+  "successes": 3,
+  "failures_by_outcome": {
+    "abandoned": 0,
+    "dry": 3,
+    "seasonalDry": 0
+  },
+  "overall": {
+    "pairs": 9,
+    "wins": 3.5,
+    "concordance": 0.389,
+    "ci95": [
+      0.0,
+      1.0
+    ]
+  },
+  "by_outcome": {
+    "dry": {
+      "pairs": 9,
+      "wins": 3.5,
+      "concordance": 0.389,
+      "ci95": [
+        0.0,
+        1.0
+      ]
+    }
+  },
+  "min_pairs_for_a_claim": 30,
+  "conclusive": false,
+  "leave_one_out": {
+    "applied": true,
+    "note": "الدرجة الحالية تُقرأ من طبقة الأولوية وحدها، ولا تقرأ الآبار، فاستبعاد البئر المُختبَر من مجموعة الآبار لا يغيّر درجته. عندما تدخل الآبار المعتمدة في الدرجة أو الثقة، يصبح الاستبعاد ذا أثر، والهيكل جاهز له."
+  },
+  "command": "python3 pipeline/validate_ranking.py --package data/packages/amran_khamir_kharif_banisuraim.nabaa.json --wells data/staging.json --out data/validation --label seam-fix"
+}
