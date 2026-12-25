@@ -26,11 +26,11 @@ def test_coordinate_type_is_stored_and_read_back(client):
     response = client.post(
         "/api/v1/wells/contribute",
         json={
-            "lat": 15.924361,
-            "lon": 44.007408,
+            "lat": 15.780210,
+            "lon": 43.951730,
             "claimed_outcome": "dry",
             "coordinate_type": "read_from_map",
-            "elevation_m": 2621.76,
+            "elevation_m": 2318.4,
             "source": "Fateh",
         },
     )
@@ -41,7 +41,7 @@ def test_coordinate_type_is_stored_and_read_back(client):
     with open(os.environ["NABAA_STAGING_FILE"], encoding="utf-8") as handle:
         stored = json.load(handle)["contributions"][0]
     assert stored["coordinate_type"] == "read_from_map"
-    assert stored["elevation_m"] == 2621.76
+    assert stored["elevation_m"] == 2318.4
     assert stored["source"] == "Fateh"
     assert stored["status"] == "pending"
 

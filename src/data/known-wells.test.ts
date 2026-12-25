@@ -116,7 +116,7 @@ describe('منسوب الطبقة المرجعية ومسافة الأمان', (
 
   it('يمتنع خارج المسافة الآمنة ولو وُجد رقم', () => {
     const pkg = pkgWith([120]);
-    const far = { lat: 15.925, lon: 44.034072 };
+    const far = { lat: 15.6041, lon: 43.8603 };
     const result = referenceDepth(pkg, far);
     expect(result.kind).toBe('unknown');
     if (result.kind === 'unknown') {

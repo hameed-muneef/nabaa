@@ -26,8 +26,8 @@ def client(tmp_path, monkeypatch):
 
 def contribute(client, **overrides):
     body = {
-        "lat": 15.925,
-        "lon": 44.006,
+        "lat": 15.780210,
+        "lon": 43.951730,
         "claimed_outcome": "dry",
         "depth_m": 900,
         "notes": "بئر جاف حتى 900 م",

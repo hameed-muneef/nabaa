@@ -27,7 +27,7 @@ def client(tmp_path, monkeypatch):
 def _create(client) -> int:
     return client.post(
         "/api/v1/wells/contribute",
-        json={"lat": 15.924361, "lon": 44.007408, "claimed_outcome": "dry",
+        json={"lat": 15.780210, "lon": 43.951730, "claimed_outcome": "dry",
               "coordinate_type": "read_from_map", "source": "Fateh"},
     ).json()["id"]
 
@@ -67,7 +67,7 @@ def test_amend_cannot_change_outcome_or_location(client):
     with open(os.environ["NABAA_STAGING_FILE"], encoding="utf-8") as handle:
         stored = json.load(handle)["contributions"][0]
     assert stored["claimed_outcome"] == "dry"
-    assert stored["lat"] == 15.924361
+    assert stored["lat"] == 15.780210
     assert stored["status"] == "pending"
 
 
@@ -91,15 +91,15 @@ def test_nearby_returns_records_with_distance_and_no_verdict(client):
     """قرب السجلات: تُعاد كما هي بالمسافة، بلا أي حكم على المكان."""
     first = client.post(
         "/api/v1/wells/contribute",
-        json={"lat": 15.924361, "lon": 44.007408, "claimed_outcome": "dry",
+        json={"lat": 15.780210, "lon": 43.951730, "claimed_outcome": "dry",
               "coordinate_type": "read_from_map", "source": "Fateh", "depth_m": 300},
     ).json()["id"]
     client.post(
         "/api/v1/wells/contribute",
-        json={"lat": 15.930322, "lon": 44.005697, "claimed_outcome": "success",
+        json={"lat": 15.786640, "lon": 43.949820, "claimed_outcome": "success",
               "coordinate_type": "read_from_map", "source": "Fateh", "depth_m": 1100},
     )
-    body = client.get("/api/v1/wells/nearby", params={"lat": 15.924361, "lon": 44.007408,
+    body = client.get("/api/v1/wells/nearby", params={"lat": 15.780210, "lon": 43.951730,
                                                      "radius_km": 0.5}).json()
     assert body["count"] == 1
     record = body["records"][0]
