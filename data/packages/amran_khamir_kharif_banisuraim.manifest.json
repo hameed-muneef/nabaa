@@ -3,9 +3,9 @@
   "region_name_ar": "حوض عمران: خمر، خارف، بني صريم",
   "schema_version": 1,
   "package_version": "2026-12-25-pilot",
-  "built_at": "2026-12-25T02:38:32Z",
-  "checksum": "b99fe2e615e20f0ff8d44e673bc1211c0c7e70f1132489f96a095a5f1e9e3904",
-  "bytes": 2015030,
+  "built_at": "2026-12-25T02:40:15Z",
+  "checksum": "5c4bf1243f75877e0624c3653faaa27235cf0fb1d0ffb95a7a1edc3361ae7b5e",
+  "bytes": 2015092,
   "bbox": {
     "west": 43.7,
     "south": 15.65,
@@ -53,10 +53,10 @@
       "source": "SRTM 1-arc-second (USGS/SRTMGL1_003) عبر Earth Engine، ثم اشتقاق الانحدار",
       "data_freshness_date": "2026-12-25",
       "resolution_m": "30 م مصدر، 170 م خلية",
-      "gaps": "طُبِّع داخليًا بين -57.0° و-0.0°؛ لا قياس ميداني.",
+      "gaps": "انحدار من 0.0° إلى 57.0°، ومعكوس عند الترجيح (الأقل انحدارًا أعلى)؛ لا قياس ميداني.",
       "normalised": {
-        "min": -57.0461,
-        "max": -0.0
+        "min": 0.0,
+        "max": 57.0461
       },
       "empty_cells_filled": 2384
     },

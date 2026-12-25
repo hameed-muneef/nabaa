@@ -125,14 +125,16 @@ def main() -> int:
             }
         )
 
-    slope_norm, slope_lo, slope_hi = normalise([-v for v in slope])
+    slope_real_lo = min(slope)
+    slope_real_hi = max(slope)
+    slope_norm, _, _ = normalise([-v for v in slope])
     relief_norm, relief_lo, relief_hi = normalise(relief)
     ndvi_norm, ndvi_lo, ndvi_hi = normalise(raw["ndvi"])
     vv_norm, vv_lo, vv_hi = normalise(raw["vv-db"])
     rain_norm, rain_lo, rain_hi = normalise(raw["rain"])
 
     for key, bounds in (
-        ("slope", (slope_lo, slope_hi)),
+        ("slope", (slope_real_lo, slope_real_hi)),
         ("relief", (relief_lo, relief_hi)),
         ("ndvi", (ndvi_lo, ndvi_hi)),
         ("vv-db", (vv_lo, vv_hi)),
@@ -148,7 +150,7 @@ def main() -> int:
         "SRTM 1-arc-second (USGS/SRTMGL1_003) عبر Earth Engine، ثم اشتقاق الانحدار",
         today,
         "30 م مصدر، 170 م خلية",
-        f"طُبِّع داخليًا بين {slope_lo:.1f}° و{slope_hi:.1f}°؛ لا قياس ميداني.",
+        f"انحدار من {slope_real_lo:.1f}° إلى {slope_real_hi:.1f}°، ومعكوس عند الترجيح (الأقل انحدارًا أعلى)؛ لا قياس ميداني.",
     )
     add_layer(
         "relief",
