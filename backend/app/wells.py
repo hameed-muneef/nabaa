@@ -23,6 +23,53 @@ INFORMATION_SOURCES = ("owner", "driller", "engineer", "field_visit", "document"
 COORDINATE_TYPES = ("measured_gps", "read_from_map", "reported_text", "unknown")
 VERIFICATIONS = ("claim", "witnessed", "documented")
 
+# الحقول التي تقبلها شاشة المراجعة تصحيحًا قبل القرار. غيرها يُرفض الطلب كله.
+CORRECTION_FIELDS = ("depth_m", "static_level_m", "drilled_on", "outcome", "notes")
+
+
+class CorrectionError(ValueError):
+    """تصحيح لا يمكن تحويله إلى قيمة صالحة. لا يُتجاهل: الطلب يُرفض كله."""
+
+
+def _as_float(value: Any, field: str) -> float | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        raise CorrectionError(f"قيمة غير رقمية في الحقل {field}")
+    try:
+        return float(value)
+    except (TypeError, ValueError) as error:
+        raise CorrectionError(f"قيمة غير رقمية في الحقل {field}: {value!r}") from error
+
+
+def parse_correction(raw: dict[str, Any]) -> tuple[str, Any, Any]:
+    """يتحقق من تصحيح واحد ويعيد (الحقل، القيمة السابقة، القيمة الجديدة).
+
+    يرفض أي مفتاح غير معروف، وأي قيمة لا تُحوَّل إلى نوع الحقل. الصمت هنا كان يكتب سجلًا كاذبًا.
+    """
+    if not isinstance(raw, dict):
+        raise CorrectionError("التصحيح يجب أن يكون كائنًا فيه field و from و to")
+    extra = set(raw) - {"field", "from", "to"}
+    if extra:
+        raise CorrectionError(f"مفتاح غير معروف في التصحيح: {sorted(extra)[0]}")
+    field = raw.get("field")
+    if field not in CORRECTION_FIELDS:
+        raise CorrectionError(f"حقل تصحيح غير معروف: {field!r}")
+    before = raw.get("from")
+    after = raw.get("to")
+    if field in ("depth_m", "static_level_m"):
+        return field, _as_float(before, field), _as_float(after, field)
+    if field == "outcome":
+        if before is not None and before not in OUTCOMES:
+            raise CorrectionError(f"نتيجة سابقة غير معروفة: {before!r}")
+        if after is None or after not in OUTCOMES or after == "unknown":
+            raise CorrectionError(f"النتيجة المصححة يجب أن تكون نتيجة معروفة، لا {after!r}")
+        return field, before, after
+    for value in (before, after):
+        if value is not None and not isinstance(value, str):
+            raise CorrectionError(f"الحقل {field} يقبل نصًا أو لا شيء")
+    return field, before, after
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
@@ -55,6 +102,7 @@ class Contribution:
     reviewed_at: str | None = None
     review_note: str | None = None
     promoted_well_id: int | None = None
+    corrections: list[dict[str, Any]] = field(default_factory=list)
     created_at: str = field(default_factory=_now)
 
 
@@ -116,8 +164,24 @@ class FileStore:
                 return Contribution(**row)
         return None
 
+    def _apply(self, target: dict[str, Any], reviewer: str,
+               corrections: tuple[tuple[str, Any, Any], ...]) -> list[dict[str, Any]]:
+        """يطبّق التصحيحات على السجل ويحفظ سجلًا من→إلى لا يُمحى."""
+        applied: list[dict[str, Any]] = []
+        for field_name, before, after in corrections:
+            stored_before = target.get("claimed_outcome" if field_name == "outcome" else field_name)
+            applied.append(
+                {"field": field_name, "from": stored_before, "to": after,
+                 "reviewer": reviewer, "at": _now()}
+            )
+            target["claimed_outcome" if field_name == "outcome" else field_name] = after
+        if applied:
+            target["corrections"] = list(target.get("corrections") or []) + applied
+        return applied
+
     def verify(self, contribution_id: int, reviewer: str, outcome: str,
-               verification: str, note: str | None) -> tuple[Contribution, int] | None:
+               verification: str, note: str | None,
+               corrections: tuple[tuple[str, Any, Any], ...] = ()) -> tuple[Contribution, int] | None:
         data = self._read()
         target = None
         for row in data["contributions"]:
@@ -126,6 +190,8 @@ class FileStore:
                 break
         if target is None:
             return None
+        applied = self._apply(target, reviewer, corrections)
+        outcome = target["claimed_outcome"]
         well_id = max([row["id"] for row in data["wells"]], default=0) + 1
         target.update(
             status="verified",
@@ -156,10 +222,29 @@ class FileStore:
                 "verified_by": reviewer,
                 "verified_at": target["reviewed_at"],
                 "source": "contribution",
+                "corrections": applied,
             }
         )
         self._write(data)
         return Contribution(**target), well_id
+
+    def reject(self, contribution_id: int, reviewer: str, note: str | None,
+               corrections: tuple[tuple[str, Any, Any], ...] = ()) -> Contribution | None:
+        """رفض صريح: يخرج من قائمة الانتظار، ولا يُضاف إلى الآبار المعتمدة."""
+        data = self._read()
+        target = None
+        for row in data["contributions"]:
+            if row["id"] == contribution_id:
+                target = row
+                break
+        if target is None:
+            return None
+        if target.get("status") != "pending":
+            raise ValueError("لا يُرفض سجل بعد قرار فيه.")
+        self._apply(target, reviewer, corrections)
+        target.update(status="rejected", reviewer=reviewer, reviewed_at=_now(), review_note=note)
+        self._write(data)
+        return Contribution(**target)
 
     def amend(self, contribution_id: int, changes: dict[str, Any],
               reviewer: str, note: str | None) -> Contribution | None:

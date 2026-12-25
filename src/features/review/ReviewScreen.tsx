@@ -201,16 +201,15 @@ export function ReviewScreen() {
   ) {
     if (!base || token.trim() === '') return;
     try {
-      const response = await fetch(`${base}/api/v1/admin/wells/${row.id}/verify`, {
+      const path = action === 'rejected' ? 'reject' : 'verify';
+      const body =
+        action === 'rejected'
+          ? { reviewer: decision.reviewer, note: 'مرفوض من شاشة المراجعة', corrections }
+          : { reviewer: decision.reviewer, outcome: row.outcome, verification, note: null, corrections };
+      const response = await fetch(`${base}/api/v1/admin/wells/${row.id}/${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Admin-Token': token },
-        body: JSON.stringify({
-          reviewer: decision.reviewer,
-          outcome: row.outcome,
-          verification,
-          note: action === 'rejected' ? 'مرفوض من شاشة المراجعة' : null,
-          corrections,
-        }),
+        body: JSON.stringify(body),
       });
       if (!response.ok) {
         setFlash((current) => `${current ?? ''} لم يُرسل إلى الخادم؛ يبقى محفوظًا على الجهاز.`.trim());

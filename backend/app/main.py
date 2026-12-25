@@ -7,7 +7,9 @@ import os
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
 from fastapi.responses import Response
 
 from . import db
@@ -119,10 +121,26 @@ class ContributionIn(BaseModel):
 
 
 class VerifyIn(BaseModel):
+    """جسم الاعتماد. أي حقل غير معروف يُرفض بدل أن يُتجاهل بصمت."""
+
+    model_config = ConfigDict(extra="forbid")
+
     reviewer: str
     outcome: str
     verification: str = "witnessed"
     note: str | None = None
+    # تصحيحات من→إلى تُطبَّق قبل بناء البئر المعتمد، وتُحفظ كما وصلت.
+    corrections: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class RejectIn(BaseModel):
+    """جسم الرفض: قرار صريح يخرج السجل من الانتظار ولا يجعله معتمدًا."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reviewer: str
+    note: str | None = None
+    corrections: list[dict[str, Any]] = Field(default_factory=list)
 
 
 def _metres(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -259,13 +277,50 @@ def verify_well(
             status_code=422,
             detail="التحقق يحتاج درجة إثبات: witnessed أو documented، لا claim",
         )
+    parsed = _parse_corrections(payload.corrections)
     result = wells_module.store().verify(
-        contribution_id, payload.reviewer, payload.outcome, payload.verification, payload.note
+        contribution_id, payload.reviewer, payload.outcome, payload.verification, payload.note,
+        corrections=parsed,
     )
     if result is None:
         raise HTTPException(status_code=404, detail="لا مساهمة بهذا المعرّف")
     contribution, well_id = result
     return {"id": contribution.id, "status": contribution.status, "well_id": well_id}
+
+
+def _parse_corrections(raw: list[dict[str, Any]]) -> tuple[tuple[str, Any, Any], ...]:
+    """يحوّل التصحيحات أو يرفض الطلب كله. لا يُتجاهل تصحيح لا يُفهم."""
+    try:
+        return tuple(wells_module.parse_correction(item) for item in raw)
+    except wells_module.CorrectionError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/api/v1/admin/wells/{contribution_id}/reject")
+def reject_well(
+    contribution_id: int,
+    payload: RejectIn,
+    x_admin_token: str | None = Header(default=None),
+) -> dict:
+    """رفض السجل: يخرج من قائمة الانتظار، ولا يدخل الآبار المعتمدة."""
+    expected = os.environ.get("NABAA_ADMIN_TOKEN")
+    if not expected:
+        raise HTTPException(
+            status_code=503,
+            detail="الرفض الإداري معطَّل: لم يُضبط NABAA_ADMIN_TOKEN على الخدمة.",
+        )
+    if x_admin_token != expected:
+        raise HTTPException(status_code=403, detail="رمز إداري غير صحيح")
+    parsed = _parse_corrections(payload.corrections)
+    try:
+        result = wells_module.store().reject(
+            contribution_id, payload.reviewer, payload.note, corrections=parsed
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if result is None:
+        raise HTTPException(status_code=404, detail="لا مساهمة بهذا المعرّف")
+    return {"id": result.id, "status": result.status, "reviewer": result.reviewer}
 
 
 class AmendIn(BaseModel):
