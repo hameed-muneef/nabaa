@@ -71,7 +71,7 @@ export const LAYER_COPY: readonly MapLayerCopy[] = [
   {
     id: 'slope',
     label: 'الانحدار',
-    legend: 'الأغمق أشد انحدارًا، والفاتح أقرب إلى الاستواء.',
+    legend: 'الأغمق أشد انحدارًا، والفاتح أقرب إلى الاستواء. التدرّج على مدى القيم الفعلي 48–99 لا على 0–100.',
     source: 'SRTM 1-arc-second عبر Earth Engine',
     scale: '30 م مصدرًا، 166 م خلية',
   },

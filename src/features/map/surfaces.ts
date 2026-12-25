@@ -113,10 +113,16 @@ export function slopeSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions): st
   const context = canvas.getContext('2d');
   if (!context) return null;
   const image = context.createImageData(width, height);
+  // المدى الفعلي لا 0–100: الانحدار في هذه الحزمة بين 48 و99، فقسمة القيمة على 100
+  // تجعل كل الخريطة رماديًا واحدًا بلا تمييز.
+  const sorted = (layer["values"] as number[]).slice().sort((a, b) => a - b);
+  const low = sorted[Math.floor(sorted.length * 0.05)];
+  const high = sorted[Math.floor(sorted.length * 0.95)];
+  const span = Math.max(1, high - low);
   for (let row = 0; row < height; row += 1) {
     for (let col = 0; col < width; col += 1) {
       const value = valueAt(layer, pkg.payload.grid, { row, col });
-      const t = Math.max(0, Math.min(1, value / 100));
+      const t = Math.max(0, Math.min(1, (value - low) / span));
       const index = (row * width + col) * 4;
       image.data[index] = Math.round(250 - 130 * t);
       image.data[index + 1] = Math.round(246 - 110 * t);
