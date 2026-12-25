@@ -20,3 +20,7 @@ data/dem/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# مفاتيح لا تدخل المستودع
+*.gee-key.json
+.vault/

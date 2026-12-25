@@ -1,0 +1,355 @@
+"""يبني حزمة حوض عمران التجريبي: خمر، خارف، بني صريم.
+
+كل طبقة هنا محسوبة من مصدر حقيقي مذكور باسمه وتاريخه، وما لا يمكن بناؤه بصدق
+لا يُكتب في الحزمة ولا في المانيفست. يعيد أيضًا manifest.json بالعقد الكامل.
+
+    python3 -m nabaa_pipeline.build_pilot --gee-key /path/to/key.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from datetime import datetime, timezone
+
+from .derive import Window, local_relief, terrain_hazard
+from .gee_layers import (
+    WINDOW_END,
+    WINDOW_START,
+    chirps_total_image,
+    elevation_image,
+    initialize,
+    ndvi_image,
+    region,
+    sample_cells,
+    sentinel1_vv_image,
+    slope_image,
+)
+from .geology import GLIM_LEVEL1, load_geojson, rasterize
+from .package import PERMIT_NOTICE, build_package, validate_package, write_package
+
+REGION_ID = "amran_khamir_kharif_banisuraim"
+NAME_AR = "حوض عمران: خمر، خارف، بني صريم"
+BBOX = {"west": 43.70, "south": 15.65, "east": 44.10, "north": 16.15}
+CELL_DEG = 0.0015
+SCALE_M = 170
+
+# أوزان يضعها الخبير، لا معايرة: تُعلن كذلك في المانيفست وفي فجوات كل طبقة.
+WEIGHTS = [
+    {"key": "geology", "weight": 0.30},
+    {"key": "ndvi", "weight": 0.20},
+    {"key": "vv-db", "weight": 0.15},
+    {"key": "rain", "weight": 0.15},
+    {"key": "slope", "weight": 0.10},
+    {"key": "relief", "weight": 0.10},
+]
+
+
+def normalise(values: list[float | None]) -> tuple[list[int], float, float]:
+    """تطبيع إلى 0-100 داخل النافذة، مع إعلان الحدين اللذين طُبِّع عليهما."""
+    present = [v for v in values if v is not None]
+    if not present:
+        raise SystemExit("طبقة بلا أي قيمة: لا تُكتب في الحزمة.")
+    low, high = min(present), max(present)
+    span = (high - low) or 1.0
+    return [int(round(100 * ((v if v is not None else low) - low) / span)) for v in values], low, high
+
+
+def fill_missing(values: list[float | None], width: int, height: int) -> list[float]:
+    """يملأ الخلايا الفارغة بمتوسط جيرانها الموجودين، ويعلن العدد في المانيفست."""
+    filled = list(values)
+    for index, value in enumerate(filled):
+        if value is not None:
+            continue
+        row, col = divmod(index, width)
+        neighbours = []
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                r, c = row + dr, col + dc
+                if 0 <= r < height and 0 <= c < width:
+                    candidate = filled[r * width + c]
+                    if candidate is not None:
+                        neighbours.append(candidate)
+        filled[index] = sum(neighbours) / len(neighbours) if neighbours else 0.0
+    return [float(v) for v in filled]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--gee-key", default=None)
+    parser.add_argument("--out", default="data/packages")
+    args = parser.parse_args()
+
+    width = int(round((BBOX["east"] - BBOX["west"]) / CELL_DEG))
+    height = int(round((BBOX["north"] - BBOX["south"]) / CELL_DEG))
+    window = Window(width=width, height=height, **BBOX)
+    today = datetime.now(timezone.utc).date().isoformat()
+    built_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+    ee = initialize(args.gee_key)
+    geom = region(ee, BBOX)
+
+    raw: dict[str, list[float | None]] = {}
+    missing: dict[str, int] = {}
+    for key, image in (
+        ("elevation", elevation_image(ee)),
+        ("slope", slope_image(ee)),
+        ("ndvi", ndvi_image(ee, geom)),
+        ("vv-db", sentinel1_vv_image(ee, geom)),
+        ("rain", chirps_total_image(ee, geom)),
+    ):
+        values, gaps = sample_cells(image, geom, BBOX, width, height, SCALE_M)
+        raw[key] = values
+        missing[key] = gaps
+        print(f"{key}: {width * height - gaps} خلية بقيمة، {gaps} فارغة")
+
+    elevation = fill_missing(raw["elevation"], width, height)
+    slope = fill_missing(raw["slope"], width, height)
+    relief = local_relief(elevation, window)
+
+    layers = []
+    normalised_stats = {}
+
+    def add_layer(key, label, kind, values, source, source_date, resolution_m, gaps_text):
+        layers.append(
+            {
+                "key": key,
+                "labelAr": label,
+                "kind": kind,
+                "source": source,
+                "sourceDate": source_date,
+                "resolution_m": resolution_m,
+                "gaps": gaps_text,
+                "values": values,
+            }
+        )
+
+    slope_norm, slope_lo, slope_hi = normalise([-v for v in slope])
+    relief_norm, relief_lo, relief_hi = normalise(relief)
+    ndvi_norm, ndvi_lo, ndvi_hi = normalise(raw["ndvi"])
+    vv_norm, vv_lo, vv_hi = normalise(raw["vv-db"])
+    rain_norm, rain_lo, rain_hi = normalise(raw["rain"])
+
+    for key, bounds in (
+        ("slope", (slope_lo, slope_hi)),
+        ("relief", (relief_lo, relief_hi)),
+        ("ndvi", (ndvi_lo, ndvi_hi)),
+        ("vv-db", (vv_lo, vv_hi)),
+        ("rain", (rain_lo, rain_hi)),
+    ):
+        normalised_stats[key] = {"min": bounds[0], "max": bounds[1]}
+
+    add_layer(
+        "slope",
+        "الانحدار (معكوس ومطبَّع: الأقل انحدارًا أعلى)",
+        "factor",
+        slope_norm,
+        "SRTM 1-arc-second (USGS/SRTMGL1_003) عبر Earth Engine، ثم اشتقاق الانحدار",
+        today,
+        "30 م مصدر، 170 م خلية",
+        f"طُبِّع داخليًا بين {slope_lo:.1f}° و{slope_hi:.1f}°؛ لا قياس ميداني.",
+    )
+    add_layer(
+        "relief",
+        "الفرق الارتفاعي المحلي (مطبَّع)",
+        "factor",
+        relief_norm,
+        "SRTM 1-arc-second (USGS/SRTMGL1_003) عبر Earth Engine",
+        today,
+        "30 م مصدر، 170 م خلية",
+        f"أعلى ناقص أدنى ارتفاع في نافذة 5×5 خلايا؛ طُبِّع بين {relief_lo:.0f} و{relief_hi:.0f} م.",
+    )
+    add_layer(
+        "ndvi",
+        "الغطاء النباتي NDVI (مطبَّع)",
+        "factor",
+        ndvi_norm,
+        f"Sentinel-2 SR Harmonized (COPERNICUS/S2_SR_HARMONIZED)، وسيط {WINDOW_START} إلى {WINDOW_END}، سحب < 20%",
+        today,
+        "10 م مصدر، 170 م خلية",
+        f"وسيط سنة واحدة؛ طُبِّع بين {ndvi_lo:.3f} و{ndvi_hi:.3f}. الغطاء النباتي مؤشر غير مباشر للرطوبة، لا قياسًا لها.",
+    )
+    add_layer(
+        "vv-db",
+        "رطوبة السطح من رادار Sentinel-1 (مطبَّعة)",
+        "factor",
+        vv_norm,
+        f"Sentinel-1 GRD IW VV (COPERNICUS/S1_GRD)، متوسط {WINDOW_START} إلى {WINDOW_END}",
+        today,
+        "10 م مصدر، 170 م خلية",
+        f"VV بالديسيبل، متوسط سنة؛ طُبِّع بين {vv_lo:.2f} و{vv_hi:.2f} dB. خشونة السطح وتغيّر الزاوية يؤثران، وهو مؤشر نسبي لا رطوبة تربة مقيسة.",
+    )
+    add_layer(
+        "rain",
+        "الأمطار التراكمية (مطبَّعة)",
+        "factor",
+        rain_norm,
+        f"CHIRPS Daily (UCSB-CHG/CHIRPS/DAILY)، مجموع {WINDOW_START} إلى {WINDOW_END}",
+        today,
+        "5566 م (0.05°)",
+        f"مجموع سنة كاملة؛ طُبِّع بين {rain_lo:.0f} و{rain_hi:.0f} مم. دقة 0.05° تعني خلية واحدة تغطي مساحة الحزمة تقريبًا، فهي سياق مناخي لا اختلافًا مكانيًا.",
+    )
+
+    geology_path = os.path.join("data", "geology", f"glim-{REGION_ID}.geojson")
+    geo = rasterize(load_geojson(geology_path), BBOX["west"], BBOX["south"], BBOX["east"], BBOX["north"], width, height)
+    add_layer(
+        "geology",
+        "ملاءمة الوحدة الصخرية (GLiM)",
+        "factor",
+        geo.suitability,
+        "GLiM v1.0 — Hartmann & Moosdorf (2012), doi:10.1029/2012GC004370، رخصة CC BY 3.0",
+        "2012-09-12",
+        "1:3,750,000 (كيلومترات لكل مضلع)",
+        "مقياس 1:3,750,000: الخلية تأخذ صنف المضلع الذي يقع فيه مركزها؛ لا عمق ولا سماكة ولا تشقق مقيس.",
+    )
+    add_layer(
+        "terrain-hazard",
+        "لا تحفر: انحدار شديد",
+        "mask",
+        terrain_hazard(slope),
+        "SRTM 1-arc-second عبر Earth Engine (اشتقاق انحدار)",
+        today,
+        "30 م مصدر، 170 م خلية",
+        "حجب تضاريسي فقط (انحدار ≥ 20°). لا توجد طبقة هبوط InSAR لهذه النافذة، فالخطر الجيولوجي غير ممثَّل.",
+    )
+
+    potential = []
+    for index in range(width * height):
+        total = 0.0
+        for entry in WEIGHTS:
+            layer = next(item for item in layers if item["key"] == entry["key"])
+            total += entry["weight"] * layer["values"][index]
+        potential.append(int(round(total)))
+
+    layers.insert(
+        0,
+        {
+            "key": "potential",
+            "labelAr": "أولوية الموضع (تركيب مرجَّح، غير معاير)",
+            "kind": "potential",
+            "source": "تركيب من الطبقات أعلاه بأوزان يضعها الخبير",
+            "sourceDate": today,
+            "resolution_m": "170 م",
+            "gaps": "الأوزان غير معايرة على آبار معروفة النتيجة، فالثقة تبقى «منخفضة».",
+            "values": potential,
+        },
+    )
+
+    wells_path = os.path.join("data", "wells", f"gwr-boreholes-{REGION_ID}.geojson")
+    well_count = 0
+    if os.path.exists(wells_path):
+        with open(wells_path, encoding="utf-8") as handle:
+            well_count = len(json.load(handle).get("features", []))
+
+    payload = {
+        "schemaVersion": 1,
+        "packageVersion": f"{today}-pilot",
+        "regionId": REGION_ID,
+        "regionNameAr": NAME_AR,
+        "system": "volcanic-highlands",
+        "bbox": BBOX,
+        "grid": {"width": width, "height": height, "cellSizeDeg": window.cell_size_deg},
+        "layers": layers,
+        "weights": WEIGHTS,
+        "wellBaseline": {
+            "count": well_count,
+            "source": "لا سجل آبار داخل نافذة عمران: خدمة GWR لا تحوي أي سجل شمال 15.88°",
+            "note": "بلا آبار معروفة النتيجة لا معايرة ولا ثقة أعلى من «منخفضة»، والمحرك يرفض إعطاء درجة.",
+        },
+        "calibration": {"calibrated": False, "sampleSize": 0},
+        "subsidence": {
+            "sourceAr": "لا توجد طبقة هبوط InSAR لهذه النافذة بعد.",
+            "periodAr": "—",
+            "maxRateCmPerYear": 0,
+            "severeThresholdCmPerYear": 2,
+        },
+        "permitNotice": PERMIT_NOTICE,
+        "sample": False,
+        "builtAt": built_at,
+    }
+
+    package = build_package(payload)
+    errors = validate_package(package)
+    if errors:
+        raise SystemExit("الحزمة لم تجتز التحقق:\n- " + "\n- ".join(errors))
+
+    os.makedirs(args.out, exist_ok=True)
+    path = os.path.join(args.out, f"{REGION_ID}.nabaa.json")
+    checksum = write_package(package, path)
+
+    manifest = {
+        "region_id": REGION_ID,
+        "region_name_ar": NAME_AR,
+        "schema_version": 1,
+        "package_version": payload["packageVersion"],
+        "built_at": built_at,
+        "checksum": checksum,
+        "bytes": os.path.getsize(path),
+        "bbox": BBOX,
+        "grid": payload["grid"],
+        "districts": ["خمر", "خارف", "بني صريم"],
+        "calibration_status": "insufficient_wells",
+        "cv_metrics": None,
+        "confidence_cap": "low",
+        "wells": {
+            "total": well_count,
+            "verified": 0,
+            "note": "لا سجل آبار داخل النافذة؛ لا معايرة ممكنة اليوم.",
+        },
+        "time_window": {"start": WINDOW_START, "end": WINDOW_END},
+        "layers": [
+            {
+                "key": layer["key"],
+                "label_ar": layer["labelAr"],
+                "kind": layer["kind"],
+                "source": layer["source"],
+                "data_freshness_date": layer["sourceDate"],
+                "resolution_m": layer["resolution_m"],
+                "gaps": layer["gaps"],
+                "normalised": normalised_stats.get(layer["key"]),
+                "empty_cells_filled": missing.get(layer["key"], 0),
+            }
+            for layer in layers
+        ],
+        "not_built": [
+            {
+                "key": "subsidence",
+                "reason": "لا طبقة هبوط InSAR لهذه النافذة؛ طبقة الحجب تضاريسية فقط.",
+            },
+            {
+                "key": "wells",
+                "reason": "خدمة GWR العامة لا تحوي أي سجل حفر داخل نافذة عمران (أقصى شمال 15.88°).",
+            },
+            {
+                "key": "faults",
+                "reason": "لا خريطة صدوع رقمية مفتوحة لهذه النافذة؛ لم تُقدَّر بديلًا.",
+            },
+        ],
+    }
+    manifest_path = os.path.join(args.out, f"{REGION_ID}.manifest.json")
+    with open(manifest_path, "w", encoding="utf-8") as handle:
+        json.dump(manifest, handle, ensure_ascii=False, indent=2)
+
+    print(
+        json.dumps(
+            {
+                "region": REGION_ID,
+                "path": path,
+                "manifest": manifest_path,
+                "bytes": manifest["bytes"],
+                "checksum": checksum,
+                "cells": width * height,
+                "layers": [layer["key"] for layer in layers],
+                "wells": well_count,
+                "missing_pixels": missing,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

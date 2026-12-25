@@ -1,0 +1,156 @@
+{
+  "region_id": "amran_khamir_kharif_banisuraim",
+  "region_name_ar": "حوض عمران: خمر، خارف، بني صريم",
+  "schema_version": 1,
+  "package_version": "2026-12-25-pilot",
+  "built_at": "2026-12-25T02:38:32Z",
+  "checksum": "b99fe2e615e20f0ff8d44e673bc1211c0c7e70f1132489f96a095a5f1e9e3904",
+  "bytes": 2015030,
+  "bbox": {
+    "west": 43.7,
+    "south": 15.65,
+    "east": 44.1,
+    "north": 16.15
+  },
+  "grid": {
+    "width": 267,
+    "height": 333,
+    "cellSizeDeg": 0.0014981273408239647
+  },
+  "districts": [
+    "خمر",
+    "خارف",
+    "بني صريم"
+  ],
+  "calibration_status": "insufficient_wells",
+  "cv_metrics": null,
+  "confidence_cap": "low",
+  "wells": {
+    "total": 0,
+    "verified": 0,
+    "note": "لا سجل آبار داخل النافذة؛ لا معايرة ممكنة اليوم."
+  },
+  "time_window": {
+    "start": "2025-03-01",
+    "end": "2026-03-01"
+  },
+  "layers": [
+    {
+      "key": "potential",
+      "label_ar": "أولوية الموضع (تركيب مرجَّح، غير معاير)",
+      "kind": "potential",
+      "source": "تركيب من الطبقات أعلاه بأوزان يضعها الخبير",
+      "data_freshness_date": "2026-12-25",
+      "resolution_m": "170 م",
+      "gaps": "الأوزان غير معايرة على آبار معروفة النتيجة، فالثقة تبقى «منخفضة».",
+      "normalised": null,
+      "empty_cells_filled": 0
+    },
+    {
+      "key": "slope",
+      "label_ar": "الانحدار (معكوس ومطبَّع: الأقل انحدارًا أعلى)",
+      "kind": "factor",
+      "source": "SRTM 1-arc-second (USGS/SRTMGL1_003) عبر Earth Engine، ثم اشتقاق الانحدار",
+      "data_freshness_date": "2026-12-25",
+      "resolution_m": "30 م مصدر، 170 م خلية",
+      "gaps": "طُبِّع داخليًا بين -57.0° و-0.0°؛ لا قياس ميداني.",
+      "normalised": {
+        "min": -57.0461,
+        "max": -0.0
+      },
+      "empty_cells_filled": 2384
+    },
+    {
+      "key": "relief",
+      "label_ar": "الفرق الارتفاعي المحلي (مطبَّع)",
+      "kind": "factor",
+      "source": "SRTM 1-arc-second (USGS/SRTMGL1_003) عبر Earth Engine",
+      "data_freshness_date": "2026-12-25",
+      "resolution_m": "30 م مصدر، 170 م خلية",
+      "gaps": "أعلى ناقص أدنى ارتفاع في نافذة 5×5 خلايا؛ طُبِّع بين 2 و658 م.",
+      "normalised": {
+        "min": 2.0,
+        "max": 658.0
+      },
+      "empty_cells_filled": 0
+    },
+    {
+      "key": "ndvi",
+      "label_ar": "الغطاء النباتي NDVI (مطبَّع)",
+      "kind": "factor",
+      "source": "Sentinel-2 SR Harmonized (COPERNICUS/S2_SR_HARMONIZED)، وسيط 2025-03-01 إلى 2026-03-01، سحب < 20%",
+      "data_freshness_date": "2026-12-25",
+      "resolution_m": "10 م مصدر، 170 م خلية",
+      "gaps": "وسيط سنة واحدة؛ طُبِّع بين 0.015 و0.709. الغطاء النباتي مؤشر غير مباشر للرطوبة، لا قياسًا لها.",
+      "normalised": {
+        "min": 0.0154,
+        "max": 0.7086
+      },
+      "empty_cells_filled": 2384
+    },
+    {
+      "key": "vv-db",
+      "label_ar": "رطوبة السطح من رادار Sentinel-1 (مطبَّعة)",
+      "kind": "factor",
+      "source": "Sentinel-1 GRD IW VV (COPERNICUS/S1_GRD)، متوسط 2025-03-01 إلى 2026-03-01",
+      "data_freshness_date": "2026-12-25",
+      "resolution_m": "10 م مصدر، 170 م خلية",
+      "gaps": "VV بالديسيبل، متوسط سنة؛ طُبِّع بين -20.02 و3.07 dB. خشونة السطح وتغيّر الزاوية يؤثران، وهو مؤشر نسبي لا رطوبة تربة مقيسة.",
+      "normalised": {
+        "min": -20.0169,
+        "max": 3.067
+      },
+      "empty_cells_filled": 2384
+    },
+    {
+      "key": "rain",
+      "label_ar": "الأمطار التراكمية (مطبَّعة)",
+      "kind": "factor",
+      "source": "CHIRPS Daily (UCSB-CHG/CHIRPS/DAILY)، مجموع 2025-03-01 إلى 2026-03-01",
+      "data_freshness_date": "2026-12-25",
+      "resolution_m": "5566 م (0.05°)",
+      "gaps": "مجموع سنة كاملة؛ طُبِّع بين 214 و392 مم. دقة 0.05° تعني خلية واحدة تغطي مساحة الحزمة تقريبًا، فهي سياق مناخي لا اختلافًا مكانيًا.",
+      "normalised": {
+        "min": 213.8509,
+        "max": 392.0702
+      },
+      "empty_cells_filled": 2384
+    },
+    {
+      "key": "geology",
+      "label_ar": "ملاءمة الوحدة الصخرية (GLiM)",
+      "kind": "factor",
+      "source": "GLiM v1.0 — Hartmann & Moosdorf (2012), doi:10.1029/2012GC004370، رخصة CC BY 3.0",
+      "data_freshness_date": "2012-09-12",
+      "resolution_m": "1:3,750,000 (كيلومترات لكل مضلع)",
+      "gaps": "مقياس 1:3,750,000: الخلية تأخذ صنف المضلع الذي يقع فيه مركزها؛ لا عمق ولا سماكة ولا تشقق مقيس.",
+      "normalised": null,
+      "empty_cells_filled": 0
+    },
+    {
+      "key": "terrain-hazard",
+      "label_ar": "لا تحفر: انحدار شديد",
+      "kind": "mask",
+      "source": "SRTM 1-arc-second عبر Earth Engine (اشتقاق انحدار)",
+      "data_freshness_date": "2026-12-25",
+      "resolution_m": "30 م مصدر، 170 م خلية",
+      "gaps": "حجب تضاريسي فقط (انحدار ≥ 20°). لا توجد طبقة هبوط InSAR لهذه النافذة، فالخطر الجيولوجي غير ممثَّل.",
+      "normalised": null,
+      "empty_cells_filled": 0
+    }
+  ],
+  "not_built": [
+    {
+      "key": "subsidence",
+      "reason": "لا طبقة هبوط InSAR لهذه النافذة؛ طبقة الحجب تضاريسية فقط."
+    },
+    {
+      "key": "wells",
+      "reason": "خدمة GWR العامة لا تحوي أي سجل حفر داخل نافذة عمران (أقصى شمال 15.88°)."
+    },
+    {
+      "key": "faults",
+      "reason": "لا خريطة صدوع رقمية مفتوحة لهذه النافذة؛ لم تُقدَّر بديلًا."
+    }
+  ]
+}
