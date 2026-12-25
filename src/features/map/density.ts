@@ -36,7 +36,7 @@ export const DENSITY_CORNERS: Corners = [
 export const DENSITY_LAYERS: readonly DensityMeta[] = [
   {
     id: 'drainage-density',
-    url: '/layers/amran-density-drainage.png',
+    url: `${import.meta.env.BASE_URL}layers/amran-density-drainage.png`,
     min: 0,
     max: 4.65,
     mean: 0.556,
@@ -45,7 +45,7 @@ export const DENSITY_LAYERS: readonly DensityMeta[] = [
   },
   {
     id: 'lineament-density-s1',
-    url: '/layers/amran-density-lineament-s1.png',
+    url: `${import.meta.env.BASE_URL}layers/amran-density-lineament-s1.png`,
     min: 0,
     max: 16.8,
     mean: 3.23,
@@ -54,7 +54,7 @@ export const DENSITY_LAYERS: readonly DensityMeta[] = [
   },
   {
     id: 'lineament-density-s2',
-    url: '/layers/amran-density-lineament-s2.png',
+    url: `${import.meta.env.BASE_URL}layers/amran-density-lineament-s2.png`,
     min: 0,
     max: 13.5,
     mean: 2.83,

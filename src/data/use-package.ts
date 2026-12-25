@@ -3,12 +3,15 @@ import { useEffect, useState } from 'react';
 import { fetchPackage, type LoadResult } from './package-loader';
 import type { RegionPackage } from './package-format';
 
-export const DEMO_PACKAGE_URL = '/packages/ye-demo-01.nabaa.json';
+// المسار من قاعدة النشر لا من جذر النطاق: التطبيق قد يُخدَم داخل مجلد فرعي.
+const BASE = import.meta.env.BASE_URL;
+
+export const DEMO_PACKAGE_URL = `${BASE}packages/ye-demo-01.nabaa.json`;
 /** حزمة حقيقية مبنية من SRTM وGLiM بخط الإنتاج في pipeline/. */
-export const REAL_PACKAGE_URL = '/packages/ye-highlands-01.nabaa.json';
+export const REAL_PACKAGE_URL = `${BASE}packages/ye-highlands-01.nabaa.json`;
 
 /** حزمة حوض عمران التجريبي: SRTM وSentinel-2 وSentinel-1 وCHIRPS وGLiM. */
-export const AMRAN_PACKAGE_URL = '/packages/amran_khamir_kharif_banisuraim.nabaa.json';
+export const AMRAN_PACKAGE_URL = `${BASE}packages/amran_khamir_kharif_banisuraim.nabaa.json`;
 
 const PACKAGES: Record<string, string> = {
   demo: DEMO_PACKAGE_URL,

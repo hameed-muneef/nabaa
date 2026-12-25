@@ -235,9 +235,9 @@ export function MapScreen() {
       }
     };
     void Promise.all([
-      load('/layers/amran-geology.geojson'),
-      load('/layers/amran-structure.geojson'),
-      load('/layers/amran-drainage.geojson'),
+      load(`${import.meta.env.BASE_URL}layers/amran-geology.geojson`),
+      load(`${import.meta.env.BASE_URL}layers/amran-structure.geojson`),
+      load(`${import.meta.env.BASE_URL}layers/amran-drainage.geojson`),
     ]).then(([geology, structure, drainage]) => {
       if (!cancelled) setVectors({ geology, structure, drainage });
     });
