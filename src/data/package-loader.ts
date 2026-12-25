@@ -165,6 +165,17 @@ export function parsePackage(raw: unknown): LoadResult {
     errors.push('سجل الآبار في الحزمة غير صالح.');
   }
 
+  const wellsReference = isRecord(p.wellsReference) ? p.wellsReference : null;
+  if (wellsReference) {
+    const points = Array.isArray(wellsReference.points) ? wellsReference.points : [];
+    if (typeof wellsReference.count !== 'number' || wellsReference.count !== points.length) {
+      errors.push('طبقة الآبار المرجعية بعدد نقاط مخالف لعددها المعلن.');
+    }
+    if (wellsReference.notCalibration !== true) {
+      errors.push('طبقة الآبار المرجعية يجب أن تُعلن صراحة أنها ليست معايرة.');
+    }
+  }
+
   const calibration = isRecord(p.calibration) ? p.calibration : null;
   if (!calibration || typeof calibration.calibrated !== 'boolean') {
     errors.push('حالة المعايرة في الحزمة غير صالحة.');

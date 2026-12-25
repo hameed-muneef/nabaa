@@ -29,6 +29,7 @@ PAYLOAD_KEYS = (
     "layers",
     "weights",
     "wellBaseline",
+    "wellsReference",
     "calibration",
     "subsidence",
     "permitNotice",
@@ -53,11 +54,15 @@ def checksum_of(payload: dict[str, Any]) -> str:
     return hashlib.sha256(serialize(payload).encode("utf-8")).hexdigest()
 
 
+# حقول اختيارية: غيابها لا يفسد الحزمة، وحضورها يأخذ موضعه في الترتيب نفسه.
+OPTIONAL_KEYS = ("wellsReference",)
+
+
 def build_package(payload: dict[str, Any]) -> dict[str, Any]:
-    missing = [key for key in PAYLOAD_KEYS if key not in payload]
+    missing = [key for key in PAYLOAD_KEYS if key not in payload and key not in OPTIONAL_KEYS]
     if missing:
         raise ValueError(f"الحمولة ناقصة حقولًا: {', '.join(missing)}")
-    ordered = {key: payload[key] for key in PAYLOAD_KEYS}
+    ordered = {key: payload[key] for key in PAYLOAD_KEYS if key in payload}
     return {"payload": ordered, "checksum": checksum_of(ordered)}
 
 
@@ -118,6 +123,17 @@ def validate_package(package: dict[str, Any]) -> list[str]:
     baseline = payload.get("wellBaseline") or {}
     if not isinstance(baseline.get("count"), int) or baseline.get("count") < 0:
         errors.append("سجل الآبار غير صالح.")
+    reference = payload.get("wellsReference")
+    if reference is not None:
+        points = reference.get("points") or []
+        if not isinstance(reference.get("count"), int) or reference.get("count") != len(points):
+            errors.append("طبقة الآبار المرجعية بعدد نقاط مخالف لعددها المعلن.")
+        if reference.get("notCalibration") is not True:
+            errors.append("طبقة الآبار المرجعية يجب أن تُعلن صراحة أنها ليست معايرة.")
+        for point in points:
+            if not isinstance(point.get("lat"), (int, float)) or not isinstance(point.get("lon"), (int, float)):
+                errors.append("طبقة الآبار المرجعية فيها نقطة بلا إحداثيات صالحة.")
+                break
     if not isinstance((payload.get("calibration") or {}).get("calibrated"), bool):
         errors.append("حالة المعايرة غير صالحة.")
     if checksum and checksum_of(payload) != checksum:

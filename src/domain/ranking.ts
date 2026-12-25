@@ -91,6 +91,12 @@ function baseGaps(pkg: RegionPackage): string[] {
   if (pkg.payload.wellBaseline.count === 0) {
     gaps.push('لا سجل آبار معروف النتيجة داخل هذه المنطقة.');
   }
+  const reference = pkg.payload.wellsReference;
+  if (reference && reference.count > 0) {
+    gaps.push(
+      `طبقة الآبار المرجعية (${reference.count} بئرًا) للعرض فقط: كلها آبار أنتجت ماءً، ولا بئر جاف فيها، فلا تُقرأ كمعايرة ولا ترفع الثقة.`,
+    );
+  }
   for (const layer of pkg.payload.layers) {
     if (layer.gaps) gaps.push(`${layer.labelAr}: ${layer.gaps}`);
   }

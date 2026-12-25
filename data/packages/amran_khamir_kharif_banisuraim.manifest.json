@@ -4,8 +4,8 @@
   "schema_version": 1,
   "package_version": "2026-12-25-pilot",
   "built_at": "2026-12-25T04:04:14Z",
-  "checksum": "5ca651b9b662b592a6a0fa6fcbec5c80f08986e1038c9dbb1be9aa9841ba45be",
-  "bytes": 2471190,
+  "checksum": "b24347fdba10145140f578cb773a59d7b2767acf0317b2f6f19fb97b97a14fb8",
+  "bytes": 2590843,
   "bbox": {
     "west": 43.7,
     "south": 15.65,
@@ -28,7 +28,10 @@
   "wells": {
     "total": 0,
     "verified": 0,
-    "note": "لا سجل آبار داخل النافذة؛ لا معايرة ممكنة اليوم."
+    "with_outcome": 0,
+    "reference_total": 1070,
+    "reference_with_water_level": 737,
+    "note": "صفر بئر بنتيجة معروفة: لا معايرة تصنيف ممكنة. والطبقة المرجعية (1,070 بئرًا، 737 بمنسوب) للعرض فقط: كلها آبار أنتجت ماءً، ولا بئر جاف واحد فيها ولا عمق حفر، فلا تُستخدم للمعايرة والثقة تبقى «منخفضة»."
   },
   "time_window": {
     "start": "2025-03-01",
@@ -261,5 +264,52 @@
       "key": "mapped-faults",
       "reason": "GEM Global Active Faults لا تحوي أي فالق داخل النافذة (تحقق من الملف الكامل: صفر تقاطع). الموجود طبقة «فوالق محتملة وخطوط هيكلية» مستخرجة من DEM، وليست فوالق مرسومة."
     }
-  ]
+  ],
+  "wells_reference": {
+    "count": 1070,
+    "with_water_level": 737,
+    "records_outside_window": 247,
+    "source": "Yemen NWRMIS national groundwater database (water-quality and water-level records), published as Groundwater Relief feature service YEM_NWRMIS_WQ",
+    "source_url": "https://services2.arcgis.com/gmEC1e2ecZnyynki/arcgis/rest/services/YEM_NWRMIS_WQ/FeatureServer/0",
+    "source_date": "2002-2014",
+    "coordinate_type": "unknown",
+    "well_status": "unknown",
+    "not_calibration": true,
+    "gaps": "طبقة مرجعية للعرض فقط، وليست معايرة: كل سجل فيها بئر أنتج ماءً، ولا يوجد فيها بئر جاف واحد، فمن يعاير بها يعلّم النموذج أن كل مكان ينجح. ولا يحمل أي سجل فيها عمق حفر ولا حالة بئر: الحالة «غير معروفة» في كل الصفوف. الإحداثيات بلا طريقة مسح معلنة، فليست قياس GPS عند رأس البئر. القيم قديمة: 2002-2014، ومعظمها 2005-2009. المنسوب عمق تحت سطح الأرض بالمتر، والملوحة توصيل كهربائي EC بميكروسيمنز/سم كما يعطيها المصدر، لا TDS. والثقة في أي نتيجة في هذه الحزمة تبقى «منخفضة»: هذه الطبقة لا ترفعها."
+  },
+  "calibration_methods": {
+    "classification": {
+      "question": "أين ينجح الحفر؟",
+      "status": "insufficient_wells",
+      "metrics": null,
+      "requires": "آبار بنتيجة معروفة (نجاح/جاف) داخل النافذة",
+      "note": "لا معايرة: 0 بئرًا موثّقًا (نجاح 0، جاف 0). المطلوب 20 على الأقل، و5 من كل صنف. الأوزان تبقى كما وضعها الخبير، والثقة لا تتجاوز «منخفضة»."
+    },
+    "depth_regression": {
+      "question": "كم عمق الماء هنا؟",
+      "method": "ridge-regression-depth-to-water",
+      "layers_only": {
+        "n": 736,
+        "folds_used": 14,
+        "r2_pooled": -0.13,
+        "mae_m": 37.8,
+        "baseline_mae_m": 38.3
+      },
+      "with_elevation_diagnostic": {
+        "n": 736,
+        "r2_pooled": -0.385,
+        "mae_m": 39.9
+      },
+      "spatial_interpolation": {
+        "method": "inverse-distance-weighted-depth-to-water",
+        "n": 722,
+        "r2_pooled": 0.374,
+        "mae_m": 26.2,
+        "nearest_well_mae_m": 29.3,
+        "baseline_mae_m": 38.3
+      },
+      "confidence_effect": "لا شيء: هذا لا يرفع سقف الثقة، ولا يعاير أوزان التصنيف.",
+      "report": "docs/reports/amran-depth-regression.md"
+    }
+  }
 }

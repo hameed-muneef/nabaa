@@ -1,0 +1,287 @@
+{
+  "basin_id": "amran_khamir_kharif_banisuraim",
+  "ran_at": "2026-12-25T04:59:04Z",
+  "wells_total": 0,
+  "wells_success": 0,
+  "wells_dry": 0,
+  "folds": 0,
+  "status": "insufficient_wells",
+  "metrics": null,
+  "weights": null,
+  "confidence_cap": "low",
+  "note_ar": "لا معايرة: 0 بئرًا موثّقًا (نجاح 0، جاف 0). المطلوب 20 على الأقل، و5 من كل صنف. الأوزان تبقى كما وضعها الخبير، والثقة لا تتجاوز «منخفضة».",
+  "depth_regression": {
+    "ran_at": "2026-12-25T04:59:04Z",
+    "wells_with_water_level": 736,
+    "spatial_interpolation": {
+      "method": "inverse-distance-weighted-depth-to-water",
+      "neighbours": 4,
+      "n": 722,
+      "folds_used": 25,
+      "r2_pooled": 0.374,
+      "mae_m_pooled": 26.2,
+      "nearest_well_mae_m_pooled": 29.3,
+      "baseline_mae_m_pooled": 38.3,
+      "target": "depth to water below ground surface, metres (NWRMIS 2002-2014)",
+      "sample_caveat": "كل سجل في هذه العينة بئر أنتج ماءً، ولا يحمل عمق حفر. فالخريطة تقول «كم كان عمق الماء في آبار مجاورة»، لا «كم سيكون في بئر جديد».",
+      "status": "fitted"
+    },
+    "confidence_effect": "لا شيء: هذا لا يرفع سقف الثقة، ولا يعاير أوزان التصنيف.",
+    "package_layers_only": {
+      "features": "الطبقات وحدها",
+      "method": "ridge-regression-depth-to-water",
+      "n": 736,
+      "folds_used": 14,
+      "lambda": 1.0,
+      "r2_mean_spatial_cv": -5.369,
+      "r2_pooled": -0.13,
+      "mae_m_pooled": 37.8,
+      "baseline_mae_m_pooled": 38.3,
+      "target": "depth to water below ground surface, metres (NWRMIS 2002-2014)",
+      "sample_caveat": "كل سجل في هذه العينة بئر أنتج ماءً: لا بئر جاف واحد، ولا عمق حفر. فالنموذج يتعلم أين كان الماء في آبار قائمة، لا أين سينجح حفر جديد.",
+      "per_fold": [
+        {
+          "fold": 0,
+          "n_train": 715,
+          "n_test": 21,
+          "r2": -5.734,
+          "mae_m": 111.0,
+          "baseline_mae_m": 89.4
+        },
+        {
+          "fold": 1,
+          "n_train": 712,
+          "n_test": 24,
+          "r2": -0.098,
+          "mae_m": 57.6,
+          "baseline_mae_m": 58.1
+        },
+        {
+          "fold": 2,
+          "n_train": 640,
+          "n_test": 96,
+          "r2": -0.087,
+          "mae_m": 34.7,
+          "baseline_mae_m": 38.0
+        },
+        {
+          "fold": 3,
+          "n_train": 679,
+          "n_test": 57,
+          "r2": 0.038,
+          "mae_m": 20.7,
+          "baseline_mae_m": 24.6
+        },
+        {
+          "fold": 5,
+          "n_train": 727,
+          "n_test": 9,
+          "r2": -4.324,
+          "mae_m": 87.8,
+          "baseline_mae_m": 78.9
+        },
+        {
+          "fold": 7,
+          "n_train": 690,
+          "n_test": 46,
+          "r2": -0.768,
+          "mae_m": 19.7,
+          "baseline_mae_m": 15.6
+        },
+        {
+          "fold": 8,
+          "n_train": 555,
+          "n_test": 181,
+          "r2": -0.082,
+          "mae_m": 15.5,
+          "baseline_mae_m": 21.9
+        },
+        {
+          "fold": 9,
+          "n_train": 711,
+          "n_test": 25,
+          "r2": -4.257,
+          "mae_m": 192.0,
+          "baseline_mae_m": 187.4
+        },
+        {
+          "fold": 12,
+          "n_train": 729,
+          "n_test": 7,
+          "r2": -1.041,
+          "mae_m": 30.0,
+          "baseline_mae_m": 22.4
+        },
+        {
+          "fold": 13,
+          "n_train": 651,
+          "n_test": 85,
+          "r2": -1.575,
+          "mae_m": 31.3,
+          "baseline_mae_m": 29.9
+        },
+        {
+          "fold": 14,
+          "n_train": 634,
+          "n_test": 102,
+          "r2": -3.315,
+          "mae_m": 40.7,
+          "baseline_mae_m": 37.9
+        },
+        {
+          "fold": 18,
+          "n_train": 707,
+          "n_test": 29,
+          "r2": 0.003,
+          "mae_m": 26.2,
+          "baseline_mae_m": 25.3
+        },
+        {
+          "fold": 19,
+          "n_train": 706,
+          "n_test": 30,
+          "r2": -0.222,
+          "mae_m": 45.7,
+          "baseline_mae_m": 45.4
+        },
+        {
+          "fold": 24,
+          "n_train": 726,
+          "n_test": 10,
+          "r2": -53.698,
+          "mae_m": 60.3,
+          "baseline_mae_m": 62.1
+        }
+      ],
+      "status": "fitted"
+    },
+    "with_elevation_diagnostic": {
+      "features": "الطبقات + الارتفاع",
+      "method": "ridge-regression-depth-to-water",
+      "n": 736,
+      "folds_used": 14,
+      "lambda": 1.0,
+      "r2_mean_spatial_cv": -35.24,
+      "r2_pooled": -0.385,
+      "mae_m_pooled": 39.9,
+      "baseline_mae_m_pooled": 38.3,
+      "target": "depth to water below ground surface, metres (NWRMIS 2002-2014)",
+      "sample_caveat": "كل سجل في هذه العينة بئر أنتج ماءً: لا بئر جاف واحد، ولا عمق حفر. فالنموذج يتعلم أين كان الماء في آبار قائمة، لا أين سينجح حفر جديد.",
+      "per_fold": [
+        {
+          "fold": 0,
+          "n_train": 715,
+          "n_test": 21,
+          "r2": -12.174,
+          "mae_m": 163.5,
+          "baseline_mae_m": 89.4
+        },
+        {
+          "fold": 1,
+          "n_train": 712,
+          "n_test": 24,
+          "r2": -0.249,
+          "mae_m": 58.3,
+          "baseline_mae_m": 58.1
+        },
+        {
+          "fold": 2,
+          "n_train": 640,
+          "n_test": 96,
+          "r2": 0.053,
+          "mae_m": 31.8,
+          "baseline_mae_m": 38.0
+        },
+        {
+          "fold": 3,
+          "n_train": 679,
+          "n_test": 57,
+          "r2": -1.202,
+          "mae_m": 31.6,
+          "baseline_mae_m": 24.6
+        },
+        {
+          "fold": 5,
+          "n_train": 727,
+          "n_test": 9,
+          "r2": -12.963,
+          "mae_m": 151.5,
+          "baseline_mae_m": 78.9
+        },
+        {
+          "fold": 7,
+          "n_train": 690,
+          "n_test": 46,
+          "r2": -0.812,
+          "mae_m": 19.2,
+          "baseline_mae_m": 15.6
+        },
+        {
+          "fold": 8,
+          "n_train": 555,
+          "n_test": 181,
+          "r2": -0.231,
+          "mae_m": 16.6,
+          "baseline_mae_m": 21.9
+        },
+        {
+          "fold": 9,
+          "n_train": 711,
+          "n_test": 25,
+          "r2": -3.709,
+          "mae_m": 181.5,
+          "baseline_mae_m": 187.4
+        },
+        {
+          "fold": 12,
+          "n_train": 729,
+          "n_test": 7,
+          "r2": -1.681,
+          "mae_m": 37.8,
+          "baseline_mae_m": 22.4
+        },
+        {
+          "fold": 13,
+          "n_train": 651,
+          "n_test": 85,
+          "r2": -1.058,
+          "mae_m": 27.0,
+          "baseline_mae_m": 29.9
+        },
+        {
+          "fold": 14,
+          "n_train": 634,
+          "n_test": 102,
+          "r2": -1.489,
+          "mae_m": 29.5,
+          "baseline_mae_m": 37.9
+        },
+        {
+          "fold": 18,
+          "n_train": 707,
+          "n_test": 29,
+          "r2": 0.072,
+          "mae_m": 23.8,
+          "baseline_mae_m": 25.3
+        },
+        {
+          "fold": 19,
+          "n_train": 706,
+          "n_test": 30,
+          "r2": -0.217,
+          "mae_m": 42.3,
+          "baseline_mae_m": 45.4
+        },
+        {
+          "fold": 24,
+          "n_train": 726,
+          "n_test": 10,
+          "r2": -457.701,
+          "mae_m": 177.7,
+          "baseline_mae_m": 62.1
+        }
+      ],
+      "status": "fitted"
+    }
+  }
+}

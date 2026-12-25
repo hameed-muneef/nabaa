@@ -75,6 +75,33 @@ export interface WeightEntry {
   readonly weight: number;
 }
 
+/**
+ * طبقة الآبار المرجعية: أقرب بئر معروف ومنسوبه، للعرض فقط.
+ * ليست معايرة: كل سجل فيها بئر أنتج ماءً، ولا بئر جاف واحد فيها.
+ */
+export interface ReferenceWell {
+  readonly wellId: string;
+  readonly district: string;
+  readonly lat: number;
+  readonly lon: number;
+  readonly waterLevelM: number | null;
+  readonly ecUScm: number | null;
+}
+
+export interface WellsReference {
+  readonly count: number;
+  readonly withWaterLevel: number;
+  readonly recordsOutsideWindow: number;
+  readonly source: string;
+  readonly sourceDate: string;
+  readonly coordinateType: string;
+  readonly wellStatus: string;
+  readonly gaps: string;
+  /** true في كل حزمة: الحقل موجود كي لا يقرأه كود لاحق كأنه معايرة. */
+  readonly notCalibration: true;
+  readonly points: readonly ReferenceWell[];
+}
+
 export interface PackagePayload {
   readonly schemaVersion: number;
   readonly packageVersion: string;
@@ -86,6 +113,8 @@ export interface PackagePayload {
   readonly layers: readonly LayerMeta[];
   readonly weights: readonly WeightEntry[];
   readonly wellBaseline: WellBaseline;
+  /** طبقة مرجعية للعرض فقط؛ لا تدخل في الدرجة ولا في المعايرة. */
+  readonly wellsReference?: WellsReference;
   readonly calibration: Calibration;
   readonly subsidence: SubsidenceMeta;
   readonly permitNotice: PermitNotice;
