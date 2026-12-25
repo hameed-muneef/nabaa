@@ -42,14 +42,14 @@ export const LAYER_COPY: readonly MapLayerCopy[] = [
   {
     id: 'geology',
     label: 'الوحدة الصخرية',
-    legend: 'ألوان GLiM من المستوى الأول، وكل وحدة بملاءمتها للتجميع.',
+    legend: 'ألوان GLiM من المستوى الأول، وكل وحدة بملاءمتها للتجميع. تُعرض داخل نطاق الحساب فقط، فما خارجه لا درجة له.',
     source: 'GLiM v1.0 — Hartmann & Moosdorf (2012)، CC BY 3.0',
     scale: '1:3,750,000 — كيلومترات لكل مضلع',
   },
   {
     id: 'structure',
     label: 'خطوط هيكلية',
-    legend: 'خطوط مستخرجة آليًا من التضاريس، لا فوالق مرسومة.',
+    legend: 'خطوط مستخرجة آليًا من التضاريس، لا فوالق مرسومة. تُعرض داخل نطاق الحساب فقط.',
     source: 'استخراج Canny + Hough من SRTM عبر Earth Engine',
     scale: 'من DEM 120 م، وطول الخط ≥ 2 كم',
   },

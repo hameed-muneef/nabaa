@@ -10,6 +10,7 @@ import { LAYER_COPY, MAP_COPY } from '../../i18n/map-copy';
 import { ar } from '../../i18n/ar';
 import { parseCoordinate } from '../../lib/arabic-digits';
 import { COVERAGE } from '../../domain/coverage';
+import { clipGeoJsonToBBox } from './clip';
 import {
   bboxCoordinates,
   potentialSurfaceUrl,
@@ -87,6 +88,7 @@ export function MapScreen() {
   const mapRef = useRef<maplibregl.Map | null>(null);
   const visibleRef = useRef<Record<string, boolean> | null>(null);
   const wellsRef = useRef<readonly FieldWell[]>([]);
+  const vectorsRef = useRef<{ geology: unknown | null; structure: unknown | null }>({ geology: null, structure: null });
   const [basemap, setBasemap] = useState<Basemap>('satellite');
   const [visible, setVisible] = useState<Record<string, boolean>>({
     surface: true,
@@ -104,9 +106,15 @@ export function MapScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [wells, setWells] = useState<readonly FieldWell[]>([]);
+  // الطبقات المتجهة تُقصّ على نطاق الحساب قبل العرض، فلا يُرسم خط خارج المنطقة المحسوبة.
+  const [vectors, setVectors] = useState<{ geology: unknown | null; structure: unknown | null }>({
+    geology: null,
+    structure: null,
+  });
 
   visibleRef.current = visible;
   wellsRef.current = wells;
+  vectorsRef.current = vectors;
   const pkg = state.status === 'ready' ? state.pkg : null;
   const cellM = pkg ? Math.round(pkg.payload.grid.cellSizeDeg * 110_574) : 166;
   // الثقة من الحزمة نفسها: بلا معايرة على آبار معروفة النتيجة تبقى منخفضة،
@@ -135,6 +143,29 @@ export function MapScreen() {
     ).then((rows) => {
       if (rows) setWells(rows as readonly FieldWell[]);
     });
+  }, [pkg]);
+
+  useEffect(() => {
+    if (!pkg) return;
+    const box = pkg.payload.bbox;
+    let cancelled = false;
+    const load = async (url: string) => {
+      try {
+        const response = await fetch(url);
+        if (!response.ok) return null;
+        return clipGeoJsonToBBox(await response.json(), box);
+      } catch {
+        return null;
+      }
+    };
+    void Promise.all([load('/layers/amran-geology.geojson'), load('/layers/amran-structure.geojson')]).then(
+      ([geology, structure]) => {
+        if (!cancelled) setVectors({ geology, structure });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
   }, [pkg]);
 
   // إنشاء الخريطة مرة واحدة
@@ -186,7 +217,7 @@ export function MapScreen() {
         }
       }
       if (!map.getSource('geology')) {
-        map.addSource('geology', { type: 'geojson', data: '/layers/amran-geology.geojson' });
+        map.addSource('geology', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
         map.addLayer({
           id: 'geology',
           type: 'fill',
@@ -204,7 +235,7 @@ export function MapScreen() {
         });
       }
       if (!map.getSource('structure')) {
-        map.addSource('structure', { type: 'geojson', data: '/layers/amran-structure.geojson' });
+        map.addSource('structure', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
         map.addLayer({
           id: 'structure',
           type: 'line',
@@ -319,6 +350,13 @@ export function MapScreen() {
         }
       }
 
+      // طبقات متجهة وصلت قبل جاهزية المصادر: تُدفع الآن، وإلا بقيت فارغة.
+      for (const key of ['geology', 'structure'] as const) {
+        const source = map.getSource(key);
+        const data = vectorsRef.current[key];
+        if (source && data) (source as maplibregl.GeoJSONSource).setData(data as GeoJSON.GeoJSON);
+      }
+
       // آبار وصلت قبل جاهزية الطبقات: تُرسم الآن، وإلا بقيت غير ظاهرة.
       if (wellsRef.current.length && map.getSource('wells')) {
         (map.getSource('wells') as maplibregl.GeoJSONSource).setData({
@@ -347,6 +385,17 @@ export function MapScreen() {
     if (map.isStyleLoaded()) addAll();
     else map.once('load', addAll);
   }, [pkg, surfaces]);
+
+  // البيانات المقصوصة تصل بعد إنشاء الطبقات: تُدفع إلى المصادر حين تجهز.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    for (const key of ['geology', 'structure'] as const) {
+      const source = map.getSource(key);
+      const data = vectors[key];
+      if (source && data) (source as maplibregl.GeoJSONSource).setData(data as GeoJSON.GeoJSON);
+    }
+  }, [vectors]);
 
   // الآبار الميدانية
   useEffect(() => {
