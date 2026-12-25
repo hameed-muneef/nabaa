@@ -41,14 +41,31 @@ npm run test:e2e       # playwright (يحتاج npx playwright install chromium 
 npm run build          # فحص الأنواع ثم حزمة الإنتاج
 ```
 
-## بناء APK
+## الحصول على APK
+
+الطريق الأسهل، ولا يحتاج حساب GitHub على الهاتف: البناء يجري على GitHub Actions وينشر الـAPK في صفحة Releases، وهي صفحة تُفتح وتُنزَّل بلا تسجيل دخول.
+
+1. افتح `Actions` في المستودع، اختر **Android APK**، ثم **Run workflow** على `main`.
+2. بعد نحو خمس دقائق، افتح `Releases` ونزّل `nabaa-apk-<رقم>.apk` من آخر إصدار.
+3. افتح الملف على الهاتف لتثبيته (سيطلب السماح بالتثبيت من مصدر غير معروف)، أو ثبّته من الحاسوب بأمر `adb install -r nabaa-apk-<رقم>.apk`.
+
+الوسم `v0.1.0` يعمل كذلك: `git tag v0.1.0 && git push origin v0.1.0` يبني وينشر إصدارًا باسم الوسم. وفي كل الحالات يُرفع الـAPK أيضًا كـartifact في صفحة التشغيل نفسها (يبقى 30 يومًا).
+
+**ما معنى نسخة debug:** التطبيق موقّع بمفتاح debug الذي يولّده CI، وليس بمفتاح إصدار. هذا يعني:
+
+- يُثبَّت على أي هاتف بفتح الملف، ولا يحتاج متجرًا ولا مراجعة.
+- لا يصلح للنشر في Google Play، ولا يُحدَّث فوق نسخة إصدار موقّعة بمفتاح آخر.
+- الحجم أكبر وأبطأ قليلًا من نسخة release، وهذا متوقع.
+- لا يحتوي أي بيانات أو مفاتيح سرية، وكل ما فيه هو ما في هذا المستودع.
+
+### بناء محلي
 
 ```bash
 npm run build:android  # vite build ثم cap sync android
 cd android && ./gradlew assembleDebug
 ```
 
-المخرج: `android/app/build/outputs/apk/debug/app-debug.apk`. بناء Gradle يحتاج JDK 21 وAndroid SDK (compileSdk 36) على الجهاز أو في CI؛ لم يُنفَّذ في بيئة إعداد هذا المستودع.
+المخرج: `android/app/build/outputs/apk/debug/app-debug.apk`. يحتاج JDK 21 وAndroid SDK بـcompileSdk 36. المشروع `android/` مُولَّد بـ`npx cap add android` ومُلتزَم في المستودع: `minSdk 24`، و`targetSdk`/`compileSdk` 36، و`applicationId` هو `com.nabaa.app`.
 
 ## البنية
 

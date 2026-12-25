@@ -1,0 +1,115 @@
+name: Android APK
+
+# Builds a debug APK and attaches it to a Release, so it can be downloaded without a GitHub account.
+# Run it from Actions -> "Android APK" -> Run workflow, or push a tag such as v0.1.0.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APK_PATH: android/app/build/outputs/apk/debug/app-debug.apk
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Single lockfile guard (npm only)
+        run: |
+          extra=""
+          for f in bun.lock bun.lockb yarn.lock pnpm-lock.yaml; do
+            if [ -e "$f" ]; then extra="$extra $f"; fi
+          done
+          if [ -n "$extra" ]; then
+            echo "::error::Only package-lock.json is allowed. Remove:$extra"
+            exit 1
+          fi
+          test -s package-lock.json || { echo "::error::package-lock.json is missing"; exit 1; }
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Add the Android wrapper only if the repo does not carry one
+        run: |
+          if [ -d android ]; then
+            echo "android/ is committed; using it as is."
+          else
+            npx cap add android
+          fi
+
+      - name: Build the web bundle and sync it into the native project
+        run: npm run build:android
+
+      - name: Ensure the Android platform for compileSdk 36 is present
+        run: |
+          sdkmanager --install "platforms;android-36" > /dev/null 2>&1 \
+            || echo "::warning::sdkmanager could not install platforms;android-36; Gradle will try to resolve it."
+
+      - name: Build the debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Fail loudly if the APK is missing or too small to be real
+        run: |
+          test -f "$APK_PATH" || { echo "::error::No APK at $APK_PATH"; exit 1; }
+          size=$(stat -c %s "$APK_PATH")
+          echo "APK size: $size bytes"
+          if [ "$size" -lt 1000000 ]; then
+            echo "::error::APK is suspiciously small ($size bytes); refusing to publish it"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nabaa-debug-apk
+          path: ${{ env.APK_PATH }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish the APK as a release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="apk-${GITHUB_RUN_NUMBER}"
+          fi
+          OUT="nabaa-${TAG}.apk"
+          cp "$APK_PATH" "$OUT"
+          echo "Publishing $OUT as release $TAG"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$OUT" --clobber
+          else
+            gh release create "$TAG" "$OUT" \
+              --title "نبع — نسخة تجريبية ${TAG}" \
+              --notes "نسخة تجريبية (debug) من تطبيق نبع، مبنية آليًا من ${GITHUB_SHA:0:7}. تُثبَّت بفتح الملف على الهاتف أو بأمر adb install. موقّعة بمفتاح debug يولّده CI: ليست نسخة متجر ولا نسخة إصدار. تعمل دون شبكة، ولا بلاطات خرائط ولا حساب درجة بعد." \
+              --target "$GITHUB_SHA"
+          fi
+          gh release view "$TAG" --json url --jq .url
