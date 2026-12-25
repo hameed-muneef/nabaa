@@ -215,6 +215,9 @@ def wells_nearby(lat: float, lon: float, radius_km: float = 5.0, limit: int = 20
     radius_m = max(0.0, min(radius_km, 50.0)) * 1000
     rows = []
     for contribution in wells_module.store().all():
+        # السجل المرفوض ليس بئرًا نعرضه على الخريطة: يبقى في شاشة المراجعة، لا في الطبقة.
+        if contribution.status == "rejected":
+            continue
         distance = _metres(lat, lon, contribution.lat, contribution.lon)
         if distance > radius_m:
             continue

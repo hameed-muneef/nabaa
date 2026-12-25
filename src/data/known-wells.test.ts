@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   MIN_RECORDS_FOR_STATEMENT,
   REFERENCE_DEPTH_SAFETY_M,
+  loadWellsCache,
   localDepthFinding,
   referenceDepth,
+  saveWellsCache,
   type NearbyFieldRecord,
 } from './known-wells';
 import type { RegionPackage } from './package-format';
@@ -125,5 +127,35 @@ describe('منسوب الطبقة المرجعية ومسافة الأمان', (
   it('يتجاهل الآبار بلا منسوب', () => {
     const pkg = pkgWith([null, null]);
     expect(referenceDepth(pkg, { lat: 15.925, lon: 44.007 }).kind).toBe('unknown');
+  });
+});
+
+
+describe('ذاكرة قائمة الآبار', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    (globalThis as unknown as { localStorage: Storage }).localStorage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
+      clear: () => store.clear(),
+      key: () => null,
+      length: 0,
+    } as Storage;
+  });
+
+  it('تحفظ القائمة وتعيدها مع وقتها', () => {
+    const rows = [{ id: 1, lat: 15.9, lon: 44.0, outcome: 'dry', depth_m: 300, drilled_on: null, source: null, coordinate_type: 'read_from_map', status: 'verified', distance_m: 120 }];
+    saveWellsCache(rows);
+    const cached = loadWellsCache();
+    expect(cached?.rows).toHaveLength(1);
+    expect(cached?.rows[0].depth_m).toBe(300);
+    expect(typeof cached?.at).toBe('string');
+  });
+
+  it('تعيد null بدل أن تخترع قائمة', () => {
+    expect(loadWellsCache()).toBeNull();
+    localStorage.setItem('nabaa.wells.cache.v1', 'ليس JSON');
+    expect(loadWellsCache()).toBeNull();
   });
 });

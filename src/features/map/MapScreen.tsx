@@ -3,7 +3,7 @@ import maplibregl, { type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { hrefFor } from '../../app/router';
-import { fetchNearbyFieldRecords } from '../../data/known-wells';
+import { fetchNearbyFieldRecords, loadWellsCache, saveWellsCache } from '../../data/known-wells';
 import { cellOf, findLayer, packageCovers, valueAt, type GeoPoint } from '../../data/package-format';
 import { useDemoPackage } from '../../data/use-package';
 import { LAYER_COPY, MAP_COPY, type LayerGroup } from '../../i18n/map-copy';
@@ -149,6 +149,9 @@ export function MapScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [wells, setWells] = useState<readonly FieldWell[]>([]);
+  // مصدر طبقة الآبار: الخادم، أو قائمة محفوظة على الجهاز، أو لا شيء. لا يُخلطان.
+  const [wellsSource, setWellsSource] = useState<'server' | 'cache' | 'none'>('none');
+  const [wellsCachedAt, setWellsCachedAt] = useState<string | null>(null);
   // الطبقات المتجهة تُقصّ على نطاق الحساب قبل العرض، فلا يُرسم خط خارج المنطقة المحسوبة.
   const [vectors, setVectors] = useState<{
     geology: unknown | null;
@@ -173,7 +176,7 @@ export function MapScreen() {
     : '';
   // نطاق العمل يُقرأ من المصدر الواحد (COVERAGE) لا من نص مكتوب، فلا يتخلّف عن القرار.
   const validation = pkg?.payload.validation;
-  const approvedWells = wells.filter((well) => well.status !== 'pending').length;
+  const approvedWells = wells.filter((well) => well.status === 'verified').length;
   const basisGroups = pkg
     ? (['measured', 'mapped', 'derived', 'proxy'] as const)
         .map((basis) => ({
@@ -201,7 +204,19 @@ export function MapScreen() {
         lon: (pkg.payload.bbox.east + pkg.payload.bbox.west) / 2 },
       50,
     ).then((rows) => {
-      if (rows) setWells(rows as readonly FieldWell[]);
+      if (rows) {
+        setWells(rows as readonly FieldWell[]);
+        setWellsSource('server');
+        setWellsCachedAt(null);
+        saveWellsCache(rows);
+        return;
+      }
+      const cached = loadWellsCache();
+      if (cached) {
+        setWells(cached.rows as readonly FieldWell[]);
+        setWellsSource('cache');
+        setWellsCachedAt(cached.at);
+      }
     });
   }, [pkg]);
 
@@ -666,6 +681,13 @@ export function MapScreen() {
                 ? MAP_COPY.evidence.noWells
                 : `يُفحص السطح مقابل ${wells.length} سجلًا ميدانيًا، منها ${approvedWells} معتمدًا.`}
             </p>
+            {wellsSource === 'cache' && wellsCachedAt && (
+              <p className="evidence__line">
+                قائمة الآبار محفوظة على هذا الجهاز من{' '}
+                <span dir="ltr">{wellsCachedAt.slice(0, 16).replace('T', ' ')}</span>، ولم تُحدَّث من الخادم
+                الآن. قد تكون قديمة.
+              </p>
+            )}
 
             <h3 className="evidence__heading">{MAP_COPY.evidence.validationHeading}</h3>
             {validation ? (

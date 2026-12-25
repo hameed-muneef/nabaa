@@ -31,6 +31,37 @@ export interface NearbyFieldRecord {
   readonly distance_m: number;
 }
 
+const WELLS_CACHE_KEY = 'nabaa.wells.cache.v1';
+
+export interface WellsCacheEntry {
+  readonly at: string;
+  readonly rows: readonly NearbyFieldRecord[];
+}
+
+/**
+ * آخر قائمة آبار وصلت من الخادم، محفوظة على الجهاز.
+ * وجودها يعني أن الطبقة تعمل بلا شبكة؛ ويجب أن يُقال إنها محفوظة ومتى، فلا تُقرأ كحاضر.
+ */
+export function saveWellsCache(rows: readonly NearbyFieldRecord[]): void {
+  try {
+    localStorage.setItem(WELLS_CACHE_KEY, JSON.stringify({ at: new Date().toISOString(), rows }));
+  } catch {
+    // التخزين ممتلئ أو ممنوع: العمل يستمر بلا ذاكرة، ولا يُدّعى أنها محفوظة.
+  }
+}
+
+export function loadWellsCache(): WellsCacheEntry | null {
+  try {
+    const raw = localStorage.getItem(WELLS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<WellsCacheEntry>;
+    if (typeof parsed?.at !== 'string' || !Array.isArray(parsed.rows)) return null;
+    return { at: parsed.at, rows: parsed.rows as readonly NearbyFieldRecord[] };
+  } catch {
+    return null;
+  }
+}
+
 /** يقرأ السجلات الميدانية القريبة. يعيد null إن تعذّر الوصول، ولا يخترع شيئًا. */
 export async function fetchNearbyFieldRecords(
   point: GeoPoint,
