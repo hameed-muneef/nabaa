@@ -86,6 +86,58 @@ interface FieldWell {
   readonly distance_m: number;
 }
 
+/**
+ * حلقة حول البئر: متقطّعة للادّعاء الذي لم يُراجَع، ومتصلة بعد الاعتماد.
+ *
+ * MapLibre لا يدعم إطارًا متقطّعًا على طبقة دوائر، فتُرسم الحلقتان صورتين على canvas
+ * وتُستخدمان كأيقونتين في طبقة رمز فوق الدوائر.
+ */
+function ringImage(dashed: boolean): ImageData | null {
+  const size = 48;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.clearRect(0, 0, size, size);
+  context.strokeStyle = 'rgba(20,20,20,0.85)';
+  context.lineWidth = 3;
+  if (dashed) context.setLineDash([6, 5]);
+  context.beginPath();
+  context.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2);
+  context.stroke();
+  return context.getImageData(0, 0, size, size);
+}
+
+const WELL_LABELS: Record<string, string> = {
+  success: 'منتجة',
+  dry: 'جافة',
+  seasonalDry: 'جفت موسميًا',
+  abandoned: 'مهجورة',
+  weak: 'ضعيفة',
+};
+
+/**
+ * اللون من النتيجة المعلنة، والحالة في خاصية مستقلة ترسم الحلقة.
+ * ادّعاء فاتح يظهر بلونه، لكن بحلقة متقطّعة حتى يعتمده مشرف، فلا يُقرأ كنتيجة متحققة.
+ */
+function wellsToGeoJson(wells: readonly FieldWell[]): GeoJSON.FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: wells.map((well) => ({
+      type: 'Feature' as const,
+      properties: {
+        outcome: well.outcome,
+        verified: well.status !== 'pending',
+        label: WELL_LABELS[well.outcome] ?? well.outcome,
+        depth: well.depth_m === null ? 'العمق غير معروف' : `العمق ${well.depth_m} م`,
+        status: well.status === 'pending' ? 'قيد المراجعة' : 'معتمد',
+      },
+      geometry: { type: 'Point' as const, coordinates: [well.lon, well.lat] },
+    })),
+  };
+}
+
 export function MapScreen() {
   const state = useDemoPackage();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -357,9 +409,10 @@ export function MapScreen() {
           paint: {
             // الآبار الأربعة الشمالية داخل 200 م من بعضها، فنصف القطر يصغر في النظرة
             // العامة كي لا تصير كتلة واحدة، ويكبر عند التقريب.
-            'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3, 11, 4.5, 13, 7],
-            'circle-stroke-width': 1.2,
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3.5, 11, 5, 13, 7.5],
+            'circle-stroke-width': 1,
             'circle-stroke-color': '#ffffff',
+            // اللون من النتيجة المعلنة، والحالة تظهر في الحلقة لا في اللون.
             'circle-color': [
               'match',
               ['get', 'outcome'],
@@ -371,6 +424,23 @@ export function MapScreen() {
             ],
           },
         });
+        const pendingRing = ringImage(true);
+        const verifiedRing = ringImage(false);
+        if (pendingRing) map.addImage('well-ring-pending', pendingRing);
+        if (verifiedRing) map.addImage('well-ring-verified', verifiedRing);
+        if (map.hasImage('well-ring-pending') && map.hasImage('well-ring-verified')) {
+          map.addLayer({
+            id: 'wells-status',
+            type: 'symbol',
+            source: 'wells',
+            layout: {
+              'icon-image': ['case', ['get', 'verified'], 'well-ring-verified', 'well-ring-pending'],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.22, 11, 0.3, 13, 0.44],
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true,
+            },
+          });
+        }
         map.on('click', 'wells', (event) => {
           const features = event.features ?? [];
           if (features.length === 0) return;
@@ -379,10 +449,11 @@ export function MapScreen() {
           const heading =
             features.length > 1 ? `<em>${features.length} سجلات في هذا الموضع</em><br/>` : '';
           const rows = features
-            .map(
-              (feature) =>
-                `<div><strong>${feature.properties?.label ?? ''}</strong> — ${feature.properties?.depth ?? ''}</div>`,
-            )
+            .map((feature) => {
+              const status = feature.properties?.status ?? '';
+              const tag = status ? ` <small>(${status})</small>` : '';
+              return `<div><strong>${feature.properties?.label ?? ''}</strong>${tag} — ${feature.properties?.depth ?? ''}</div>`;
+            })
             .join('');
           new maplibregl.Popup({ closeButton: true })
             .setLngLat(coordinates)
@@ -410,6 +481,7 @@ export function MapScreen() {
         'lineament-density-s2': 'lineament-density-s2',
         coverage: 'coverage',
         wells: 'wells',
+        'wells-status': 'wells',
         reference: 'reference',
       })) {
         if (map.getLayer(layerKey)) {
@@ -426,18 +498,9 @@ export function MapScreen() {
 
       // آبار وصلت قبل جاهزية الطبقات: تُرسم الآن، وإلا بقيت غير ظاهرة.
       if (wellsRef.current.length && map.getSource('wells')) {
-        (map.getSource('wells') as maplibregl.GeoJSONSource).setData({
-          type: 'FeatureCollection',
-          features: wellsRef.current.map((well) => ({
-            type: 'Feature' as const,
-            properties: {
-              outcome: well.status === 'pending' ? 'pending' : well.outcome,
-              label: well.outcome,
-              depth: well.depth_m === null ? 'العمق غير معروف' : `العمق ${well.depth_m} م`,
-            },
-            geometry: { type: 'Point' as const, coordinates: [well.lon, well.lat] },
-          })),
-        });
+        (map.getSource('wells') as maplibregl.GeoJSONSource).setData(
+          wellsToGeoJson(wellsRef.current),
+        );
       }
 
       // النقر على الخريطة يختار نقطة
@@ -490,25 +553,7 @@ export function MapScreen() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !map.getSource('wells')) return;
-    const labels: Record<string, string> = {
-      success: 'منتجة',
-      dry: 'جافة',
-      seasonalDry: 'جفت موسميًا',
-      abandoned: 'مهجورة',
-      weak: 'ضعيفة',
-    };
-    (map.getSource('wells') as maplibregl.GeoJSONSource).setData({
-      type: 'FeatureCollection',
-      features: wells.map((well) => ({
-        type: 'Feature' as const,
-        properties: {
-          outcome: well.status === 'pending' ? 'pending' : well.outcome,
-          label: labels[well.outcome] ?? well.outcome,
-          depth: well.depth_m === null ? 'العمق غير معروف' : `العمق ${well.depth_m} م`,
-        },
-        geometry: { type: 'Point' as const, coordinates: [well.lon, well.lat] },
-      })),
-    });
+    (map.getSource('wells') as maplibregl.GeoJSONSource).setData(wellsToGeoJson(wells));
   }, [wells]);
 
   // تبديل الخريطة الأساس
@@ -539,6 +584,7 @@ export function MapScreen() {
       'lineament-density-s2': 'lineament-density-s2',
       coverage: 'coverage',
       wells: 'wells',
+      'wells-status': 'wells',
       reference: 'reference',
     };
     for (const [key, layerId] of Object.entries(mapIds)) {
