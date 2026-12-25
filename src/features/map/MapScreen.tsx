@@ -11,6 +11,7 @@ import { ar } from '../../i18n/ar';
 import { parseCoordinate } from '../../lib/arabic-digits';
 import { COVERAGE } from '../../domain/coverage';
 import { clipGeoJsonToBBox } from './clip';
+import { DENSITY_CORNERS, DENSITY_LAYERS, densityImageUrl } from './density';
 import {
   bboxCoordinates,
   potentialSurfaceUrl,
@@ -88,12 +89,21 @@ export function MapScreen() {
   const mapRef = useRef<maplibregl.Map | null>(null);
   const visibleRef = useRef<Record<string, boolean> | null>(null);
   const wellsRef = useRef<readonly FieldWell[]>([]);
-  const vectorsRef = useRef<{ geology: unknown | null; structure: unknown | null }>({ geology: null, structure: null });
+  const vectorsRef = useRef<{ geology: unknown | null; structure: unknown | null; drainage: unknown | null }>({
+    geology: null,
+    structure: null,
+    drainage: null,
+  });
+  const densityRef = useRef<Record<string, string | null>>({});
   const [basemap, setBasemap] = useState<Basemap>('satellite');
   const [visible, setVisible] = useState<Record<string, boolean>>({
     surface: true,
     geology: false,
     structure: true,
+    drainage: false,
+    'drainage-density': false,
+    'lineament-density-s1': false,
+    'lineament-density-s2': false,
     subsidence: true,
     slope: false,
     coverage: true,
@@ -107,14 +117,18 @@ export function MapScreen() {
   const [locating, setLocating] = useState(false);
   const [wells, setWells] = useState<readonly FieldWell[]>([]);
   // الطبقات المتجهة تُقصّ على نطاق الحساب قبل العرض، فلا يُرسم خط خارج المنطقة المحسوبة.
-  const [vectors, setVectors] = useState<{ geology: unknown | null; structure: unknown | null }>({
-    geology: null,
-    structure: null,
-  });
+  const [vectors, setVectors] = useState<{
+    geology: unknown | null;
+    structure: unknown | null;
+    drainage: unknown | null;
+  }>({ geology: null, structure: null, drainage: null });
+  // صور الكثافة تُفكّ مرة واحدة عند التحميل، لأن فكّها يحتاج canvas.
+  const [density, setDensity] = useState<Record<string, string | null>>({});
 
   visibleRef.current = visible;
   wellsRef.current = wells;
   vectorsRef.current = vectors;
+  densityRef.current = density;
   const pkg = state.status === 'ready' ? state.pkg : null;
   const cellM = pkg ? Math.round(pkg.payload.grid.cellSizeDeg * 110_574) : 166;
   // الثقة من الحزمة نفسها: بلا معايرة على آبار معروفة النتيجة تبقى منخفضة،
@@ -158,9 +172,24 @@ export function MapScreen() {
         return null;
       }
     };
-    void Promise.all([load('/layers/amran-geology.geojson'), load('/layers/amran-structure.geojson')]).then(
-      ([geology, structure]) => {
-        if (!cancelled) setVectors({ geology, structure });
+    void Promise.all([
+      load('/layers/amran-geology.geojson'),
+      load('/layers/amran-structure.geojson'),
+      load('/layers/amran-drainage.geojson'),
+    ]).then(([geology, structure, drainage]) => {
+      if (!cancelled) setVectors({ geology, structure, drainage });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pkg]);
+
+  useEffect(() => {
+    if (!pkg) return;
+    let cancelled = false;
+    void Promise.all(DENSITY_LAYERS.map(async (meta) => [meta.id, await densityImageUrl(meta, 0.8)] as const)).then(
+      (entries) => {
+        if (!cancelled) setDensity(Object.fromEntries(entries));
       },
     );
     return () => {
@@ -199,7 +228,7 @@ export function MapScreen() {
     const addAll = () => {
       if (!map.getSource('surface')) {
         for (const [id, url, layerOpacity] of [
-          ['surface', surfaces.potential, 0.8],
+          ['surface', surfaces.potential, calibrated ? 0.8 : 0.5],
           ['subsidence-surface', surfaces.subsidence, 0.6],
           ['slope-surface', surfaces.slope, 0.45],
         ] as const) {
@@ -216,6 +245,17 @@ export function MapScreen() {
           });
         }
       }
+      for (const meta of DENSITY_LAYERS) {
+        const url = densityRef.current[meta.id];
+        if (!url || map.getSource(meta.id)) continue;
+        map.addSource(meta.id, { type: 'image', url, coordinates: DENSITY_CORNERS });
+        map.addLayer({
+          id: meta.id,
+          type: 'raster',
+          source: meta.id,
+          paint: { 'raster-opacity': 1, 'raster-fade-duration': 0 },
+        });
+      }
       if (!map.getSource('geology')) {
         map.addSource('geology', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
         map.addLayer({
@@ -229,10 +269,10 @@ export function MapScreen() {
               ...Object.entries(GEOLOGY_COLORS).flat(),
               '#cccccc',
             ],
-            'fill-opacity': 0.35,
+            'fill-opacity': 0.9,
             'fill-outline-color': 'rgba(60,60,60,0.45)',
           },
-        });
+        }, map.getLayer('surface') ? 'surface' : undefined);
       }
       if (!map.getSource('structure')) {
         map.addSource('structure', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -241,6 +281,15 @@ export function MapScreen() {
           type: 'line',
           source: 'structure',
           paint: { 'line-color': '#5b2c6f', 'line-width': 1.4, 'line-dasharray': [2, 1] },
+        });
+      }
+      if (!map.getSource('drainage')) {
+        map.addSource('drainage', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        map.addLayer({
+          id: 'drainage',
+          type: 'line',
+          source: 'drainage',
+          paint: { 'line-color': '#123a5c', 'line-width': 1.8, 'line-opacity': 0.9 },
         });
       }
       if (!map.getSource('coverage')) {
@@ -341,6 +390,10 @@ export function MapScreen() {
         'slope-surface': 'slope',
         geology: 'geology',
         structure: 'structure',
+        drainage: 'drainage',
+        'drainage-density': 'drainage-density',
+        'lineament-density-s1': 'lineament-density-s1',
+        'lineament-density-s2': 'lineament-density-s2',
         coverage: 'coverage',
         wells: 'wells',
         reference: 'reference',
@@ -351,7 +404,7 @@ export function MapScreen() {
       }
 
       // طبقات متجهة وصلت قبل جاهزية المصادر: تُدفع الآن، وإلا بقيت فارغة.
-      for (const key of ['geology', 'structure'] as const) {
+      for (const key of ['geology', 'structure', 'drainage'] as const) {
         const source = map.getSource(key);
         const data = vectorsRef.current[key];
         if (source && data) (source as maplibregl.GeoJSONSource).setData(data as GeoJSON.GeoJSON);
@@ -386,11 +439,33 @@ export function MapScreen() {
     else map.once('load', addAll);
   }, [pkg, surfaces]);
 
+  // صور الكثافة تُفكّ بعد إنشاء الخريطة: تُضاف هنا، وإلا بقيت غير موجودة أصلًا.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    for (const meta of DENSITY_LAYERS) {
+      const url = density[meta.id];
+      if (!url) continue;
+      if (!map.getSource(meta.id)) {
+        map.addSource(meta.id, { type: 'image', url, coordinates: DENSITY_CORNERS });
+        map.addLayer({
+          id: meta.id,
+          type: 'raster',
+          source: meta.id,
+          paint: { 'raster-opacity': 1, 'raster-fade-duration': 0 },
+        });
+      }
+      if (map.getLayer(meta.id)) {
+        map.setLayoutProperty(meta.id, 'visibility', visibleRef.current[meta.id] ? 'visible' : 'none');
+      }
+    }
+  }, [density]);
+
   // البيانات المقصوصة تصل بعد إنشاء الطبقات: تُدفع إلى المصادر حين تجهز.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    for (const key of ['geology', 'structure'] as const) {
+    for (const key of ['geology', 'structure', 'drainage'] as const) {
       const source = map.getSource(key);
       const data = vectors[key];
       if (source && data) (source as maplibregl.GeoJSONSource).setData(data as GeoJSON.GeoJSON);
@@ -444,6 +519,10 @@ export function MapScreen() {
       slope: 'slope-surface',
       geology: 'geology',
       structure: 'structure',
+      drainage: 'drainage',
+      'drainage-density': 'drainage-density',
+      'lineament-density-s1': 'lineament-density-s1',
+      'lineament-density-s2': 'lineament-density-s2',
       coverage: 'coverage',
       wells: 'wells',
       reference: 'reference',
