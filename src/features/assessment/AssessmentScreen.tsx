@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 import { hrefFor } from '../../app/router';
+import { createSavedSites } from '../../data/saved-sites';
 import { SYSTEM_LABELS } from '../../data/package-format';
 import { useDemoPackage } from '../../data/use-package';
 import { assess, type Candidate, type RefusalCode } from '../../domain/ranking';
@@ -27,6 +28,8 @@ export interface AssessmentScreenProps {
 
 export function AssessmentScreen({ query }: AssessmentScreenProps) {
   const state = useDemoPackage();
+  const savedSites = useMemo(() => createSavedSites(), []);
+  const [savedFlash, setSavedFlash] = useState<string | null>(null);
   const point = useMemo(() => {
     const lat = parseCoordinate(query.get('lat') ?? '', 90);
     const lon = parseCoordinate(query.get('lon') ?? '', 180);
@@ -202,10 +205,37 @@ export function AssessmentScreen({ query }: AssessmentScreenProps) {
       </details>
 
       <div className="assess__actions">
+        <button
+          type="button"
+          className="button button--primary"
+          onClick={() => {
+            if (state.status !== 'ready' || !point || result.kind !== 'ranked') return;
+            const best = result.candidates[0];
+            savedSites.add({
+              label: '',
+              lat: point.lat,
+              lon: point.lon,
+              score: best ? best.score : null,
+              confidence: best ? best.confidence : null,
+              regionId: state.pkg.payload.regionId,
+              packageVersion: state.pkg.payload.packageVersion,
+              packageChecksum: state.pkg.checksum,
+              sample: state.pkg.payload.sample,
+              note: null,
+            });
+            setSavedFlash('حُفظ الموقع مع إصدار الحزمة التي حُسب عليها.');
+          }}
+        >
+          احفظ هذا الموقع
+        </button>
         <a className="button" href={hrefFor('/map')}>
           {ar.assessment.backToMap}
         </a>
+        <a className="button" href={hrefFor('/saved')}>
+          المحفوظات
+        </a>
       </div>
+      {savedFlash ? <p className="assess__meta">{savedFlash}</p> : null}
     </section>
   );
 }

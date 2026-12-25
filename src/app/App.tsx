@@ -3,8 +3,10 @@ import { routes } from './routes';
 import { AssessmentScreen } from '../features/assessment/AssessmentScreen';
 import { HomeScreen } from '../features/home/HomeScreen';
 import { MapScreen } from '../features/map/MapScreen';
+import { SavedScreen } from '../features/saved/SavedScreen';
+import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { SourcesScreen } from '../features/sources/SourcesScreen';
-import { StubScreen } from '../features/stubs/StubScreen';
+import { WellFormScreen } from '../features/wells/WellFormScreen';
 import { ar } from '../i18n/ar';
 
 const navRoutes = routes.filter((route) => route.inNav);
@@ -21,31 +23,11 @@ export function App() {
       case '/sources':
         return <SourcesScreen />;
       case '/wells':
-        return (
-          <StubScreen
-            title="الآبار والمساهمات"
-            body="قاعدة الآبار التي يشاركها المستخدمون هي الجزء الأخطر في المنتج، ويُبنى بعد التحقق من الحزم والترتيب."
-            planned={[
-              'تسجيل بئر أو موقع: النتيجة والعمق والملاحظة والصورة.',
-              'حفظ المسودة محليًا وإرسالها عند عودة الشبكة.',
-              'حالة تحقق ظاهرة لكل سجل: ادّعاء، أو مشهود، أو موثّق بشراكة.',
-              'منع التكرار والتناقض قبل القبول.',
-            ]}
-          />
-        );
+        return <WellFormScreen />;
+      case '/saved':
+        return <SavedScreen />;
       case '/settings':
-        return (
-          <StubScreen
-            title="الإعدادات والحزم"
-            body="إدارة حزم المناطق وتحديثها وحذفها، وحالة المزامنة، وتصدير البيانات."
-            planned={[
-              'قائمة الحزم المنزّلة وحجم كل واحدة وإصدارها.',
-              'تنزيل حزمة منطقة جديدة والتحقق من تجزئتها.',
-              'حالة المزامنة وطابور الإرسال.',
-              'تصدير المواقع المسجّلة كملف GeoJSON.',
-            ]}
-          />
-        );
+        return <SettingsScreen />;
       case '/':
       default:
         return <HomeScreen />;

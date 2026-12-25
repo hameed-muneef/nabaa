@@ -1,0 +1,143 @@
+.wells__title {
+  margin: 0 0 4px;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.wells__lead {
+  margin: 0 0 14px;
+  color: var(--mw-ink-muted);
+  font-size: 0.95rem;
+}
+
+.wells__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.wells__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.wells__label {
+  font-size: 0.85rem;
+  color: var(--mw-ink-muted);
+}
+
+.wells__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.wells__outcomes {
+  display: flex;
+  gap: 8px;
+}
+
+.chip {
+  flex: 1;
+  padding: 9px 10px;
+  border-radius: var(--mw-radius-sm);
+  border: 1px solid var(--mw-line);
+  background: var(--mw-surface);
+  color: var(--mw-ink);
+  font-family: var(--mw-font);
+  font-size: 0.95rem;
+}
+
+.chip--on {
+  border-color: var(--mw-accent);
+  background: var(--mw-accent);
+  color: var(--mw-accent-ink);
+}
+
+.input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--mw-radius-sm);
+  border: 1px solid var(--mw-line);
+  background: var(--mw-bg);
+  color: var(--mw-ink);
+  font-family: var(--mw-font);
+  font-size: 0.95rem;
+}
+
+.wells__note {
+  resize: vertical;
+}
+
+.wells__hint {
+  margin: 0;
+  color: var(--mw-ink-muted);
+  font-size: 0.82rem;
+}
+
+.wells__errors {
+  margin: 0;
+  padding: 10px 14px 10px 26px;
+  border-radius: var(--mw-radius-sm);
+  background: var(--mw-warn-bg);
+  color: var(--mw-warn);
+  font-size: 0.88rem;
+}
+
+.wells__outbox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.wells__entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: var(--mw-radius-sm);
+  border: 1px solid var(--mw-line);
+  font-size: 0.88rem;
+}
+
+.wells__entry--queued {
+  background: var(--mw-warn-bg);
+}
+
+.wells__entry--sent {
+  background: color-mix(in srgb, var(--mw-accent) 12%, var(--mw-surface));
+}
+
+.wells__entry--rejected {
+  background: color-mix(in srgb, #b91c1c 10%, var(--mw-surface));
+}
+
+.wells__badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--mw-line);
+  font-size: 0.76rem;
+}
+
+.wells__error-text {
+  width: 100%;
+  color: var(--mw-warn);
+  font-size: 0.8rem;
+}
+
+.wells__flash {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: var(--mw-accent);
+}
+
+.wells__honest {
+  margin-top: 14px;
+}

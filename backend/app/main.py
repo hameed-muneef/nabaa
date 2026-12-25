@@ -6,6 +6,7 @@ import json
 import os
 
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from fastapi.responses import Response
 
@@ -16,11 +17,31 @@ from .repository import PackageNotFound, PackageRepository
 
 API_VERSION = "v1"
 
+# التطبيق يعمل داخل WebView على أصل مختلف (capacitor://localhost) وفي التطوير على
+# منافذ محلية، فبلا هذه القائمة يرفض المتصفح كل إرسال قبل أن يصل. القائمة من البيئة،
+# والافتراضي أصول التطوير والتغليف فقط، ولا يشمل أي نطاق عام.
+DEFAULT_CORS_ORIGINS = (
+    "http://localhost:5173,http://localhost:4173,http://localhost:8127,"
+    "capacitor://localhost,https://localhost"
+)
+
 app = FastAPI(
     title="نبع — خدمة حزم المناطق",
     version="0.1.0",
     description="تخدم حزم المناطق التي يبنيها خط الإنتاج، ولا تحسب شيئًا في مسار الطلب.",
 )
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        origin.strip()
+        for origin in os.environ.get("NABAA_CORS_ORIGINS", DEFAULT_CORS_ORIGINS).split(",")
+        if origin.strip()
+    ],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Admin-Token"],
+)
+
 
 
 def repository() -> PackageRepository:

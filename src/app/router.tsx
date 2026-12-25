@@ -7,7 +7,15 @@ export interface AppLocation {
   readonly query: URLSearchParams;
 }
 
-const KNOWN: readonly RoutePath[] = ['/', '/map', '/assessment', '/sources', '/wells', '/settings'];
+const KNOWN: readonly RoutePath[] = [
+  '/',
+  '/map',
+  '/assessment',
+  '/sources',
+  '/wells',
+  '/saved',
+  '/settings',
+];
 
 function parseHash(hash: string): AppLocation {
   const raw = hash.replace(/^#/, '');
