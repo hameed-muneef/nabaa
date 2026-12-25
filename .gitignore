@@ -29,3 +29,4 @@ __pycache__/
 credentials/
 *.pem
 *.p12
+data/staging.json

@@ -106,6 +106,9 @@ class ContributionIn(BaseModel):
     yield_lps: float | None = None
     drilled_on: str | None = None
     host_lithology: str | None = None
+    coordinate_type: str = "unknown"
+    elevation_m: float | None = None
+    source: str | None = None
     notes: str | None = None
     contributor_ref: str | None = None
 
@@ -121,6 +124,8 @@ class VerifyIn(BaseModel):
 def contribute(payload: ContributionIn) -> dict:
     if payload.claimed_outcome not in wells_module.OUTCOMES:
         raise HTTPException(status_code=422, detail="نتيجة غير معروفة")
+    if payload.coordinate_type not in wells_module.COORDINATE_TYPES:
+        raise HTTPException(status_code=422, detail="نوع إسناد الإحداثيات غير معروف")
     contribution = wells_module.store().add(payload.model_dump())
     return {
         "id": contribution.id,

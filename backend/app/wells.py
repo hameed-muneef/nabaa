@@ -14,7 +14,9 @@ from typing import Any
 
 from .config import settings
 
-OUTCOMES = ("success", "dry", "unknown")
+OUTCOMES = ("success", "dry", "salty", "unknown")
+# كيف حُصل على الإحداثيات. قراءة من خريطة ليست قياسًا ميدانيًا، ولا تُسمّى كذلك.
+COORDINATE_TYPES = ("measured_gps", "read_from_map", "reported_text", "unknown")
 VERIFICATIONS = ("claim", "witnessed", "documented")
 
 
@@ -34,6 +36,9 @@ class Contribution:
     yield_lps: float | None = None
     drilled_on: str | None = None
     host_lithology: str | None = None
+    coordinate_type: str = "unknown"
+    elevation_m: float | None = None
+    source: str | None = None
     notes: str | None = None
     contributor_ref: str | None = None
     status: str = "pending"
@@ -75,6 +80,9 @@ class FileStore:
             yield_lps=payload.get("yield_lps"),
             drilled_on=payload.get("drilled_on"),
             host_lithology=payload.get("host_lithology"),
+            coordinate_type=payload.get("coordinate_type", "unknown"),
+            elevation_m=payload.get("elevation_m"),
+            source=payload.get("source"),
             notes=payload.get("notes"),
             contributor_ref=payload.get("contributor_ref"),
         )
@@ -118,6 +126,8 @@ class FileStore:
                 "static_level_m": target.get("static_level_m"),
                 "yield_lps": target.get("yield_lps"),
                 "host_lithology": target.get("host_lithology"),
+                "coordinate_type": target.get("coordinate_type"),
+                "elevation_m": target.get("elevation_m"),
                 "verified_by": reviewer,
                 "verified_at": target["reviewed_at"],
                 "source": "contribution",

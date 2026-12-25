@@ -69,6 +69,9 @@ CREATE TABLE IF NOT EXISTS well_staging (
     notes             text,
     photo_url         text,
     contributor_ref   text,                   -- معرّف المتطوع، لا رقم هاتفه
+    coordinate_type   text NOT NULL DEFAULT 'unknown',  -- measured_gps | read_from_map | reported_text
+    elevation_m       numeric(7, 2),
+    source            text,                   -- من أبلغ: اسم أو جهة
     device_hint       text,
     status            staging_status NOT NULL DEFAULT 'pending',
     reviewer          text,
