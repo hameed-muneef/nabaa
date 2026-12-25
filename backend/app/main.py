@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException
+import json
+import os
+
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
 from fastapi.responses import Response
 
 from . import db
 from .config import settings
+from . import wells as wells_module
 from .repository import PackageNotFound, PackageRepository
 
 API_VERSION = "v1"
@@ -65,3 +70,84 @@ def download_package(region_id: str) -> Response:
             "Content-Disposition": f'attachment; filename="{region_id}.nabaa.json"',
         },
     )
+
+
+# ---------------------------------------------------------------------------
+# مساهمات الآبار: كل مساهمة تدخل منطقة الاستقبال فقط.
+# ---------------------------------------------------------------------------
+class ContributionIn(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    basin_id: str | None = None
+    claimed_outcome: str = "unknown"
+    depth_m: float | None = None
+    static_level_m: float | None = None
+    yield_lps: float | None = None
+    drilled_on: str | None = None
+    host_lithology: str | None = None
+    notes: str | None = None
+    contributor_ref: str | None = None
+
+
+class VerifyIn(BaseModel):
+    reviewer: str
+    outcome: str
+    verification: str = "witnessed"
+    note: str | None = None
+
+
+@app.post("/api/v1/wells/contribute", status_code=201)
+def contribute(payload: ContributionIn) -> dict:
+    if payload.claimed_outcome not in wells_module.OUTCOMES:
+        raise HTTPException(status_code=422, detail="نتيجة غير معروفة")
+    contribution = wells_module.store().add(payload.model_dump())
+    return {
+        "id": contribution.id,
+        "status": contribution.status,
+        "note": "المساهمة في منطقة الاستقبال فقط، ولا تدخل أي حساب قبل مراجعة بشرية.",
+    }
+
+
+@app.post("/api/v1/admin/wells/{contribution_id}/verify")
+def verify_well(
+    contribution_id: int,
+    payload: VerifyIn,
+    x_admin_token: str | None = Header(default=None),
+) -> dict:
+    expected = os.environ.get("NABAA_ADMIN_TOKEN")
+    if not expected:
+        raise HTTPException(
+            status_code=503,
+            detail="التحقق الإداري معطَّل: لم يُضبط NABAA_ADMIN_TOKEN على الخدمة.",
+        )
+    if x_admin_token != expected:
+        raise HTTPException(status_code=403, detail="رمز إداري غير صحيح")
+    if payload.outcome not in wells_module.OUTCOMES or payload.outcome == "unknown":
+        raise HTTPException(status_code=422, detail="التحقق يحتاج نتيجة معروفة: success أو dry")
+    if payload.verification not in wells_module.VERIFICATIONS or payload.verification == "claim":
+        raise HTTPException(
+            status_code=422,
+            detail="التحقق يحتاج درجة إثبات: witnessed أو documented، لا claim",
+        )
+    result = wells_module.store().verify(
+        contribution_id, payload.reviewer, payload.outcome, payload.verification, payload.note
+    )
+    if result is None:
+        raise HTTPException(status_code=404, detail="لا مساهمة بهذا المعرّف")
+    contribution, well_id = result
+    return {"id": contribution.id, "status": contribution.status, "well_id": well_id}
+
+
+@app.get("/api/v1/packs/latest")
+def packs_latest(basin: str) -> dict:
+    """أحدث حزمة لحوض: المانيفست كاملًا، لأنه عقد البيانات الذي يقرأه التطبيق."""
+    directory = settings.package_dir
+    manifest_path = os.path.join(directory, f"{basin}.manifest.json")
+    if not os.path.exists(manifest_path):
+        raise HTTPException(status_code=404, detail=f"لا حزمة للحوض {basin}")
+    with open(manifest_path, encoding="utf-8") as handle:
+        manifest = json.load(handle)
+    package_path = os.path.join(directory, manifest.get("package_version") and f"{basin}.nabaa.json")
+    manifest["available"] = os.path.exists(package_path)
+    manifest["download_url"] = f"/api/v1/packages/{basin}/download"
+    return manifest
