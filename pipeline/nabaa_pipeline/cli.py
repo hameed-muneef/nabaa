@@ -21,6 +21,7 @@ from .derive import (
     slope_degrees,
     terrain_hazard,
 )
+from .geology import GLIM_LEVEL1, load_geojson, rasterize
 from .hgt import read_hgt
 from .package import PERMIT_NOTICE, build_package, validate_package, write_package
 
@@ -28,9 +29,23 @@ SKADI = "https://s3.amazonaws.com/elevation-tiles-prod/skadi/{band}/{tile}.hgt.g
 SOURCE_LABEL = (
     "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف {tile}.hgt.gz"
 )
+GLIM_SOURCE = (
+    "GLiM v1.0 — Hartmann & Moosdorf (2012), doi:10.1029/2012GC004370؛ "
+    "مقياس 1:3,750,000، رخصة CC BY 3.0"
+)
+GLIM_DATE = "2012-09-12"
+GLIM_GAPS = (
+    "مقياس 1:3,750,000: المضلع يغطي كيلومترات، وخلية 111 م تأخذ صنف المضلع الذي يقع فيه "
+    "مركزها. لا تفصل بين تكوينات متجاورة، ولا تعطي عمقًا ولا سماكة ولا تشققًا مقيسًا."
+)
+WELLS_SOURCE = "سجلات حفر GWR اليمن (Yemen Borehole Records GIS، خدمة ArcGIS عامة)"
+WELLS_NOTE = (
+    "سجلات مواقع وليثولوجيا مضيف فقط: لا غلّة ولا منسوب مسجّلين، "
+    "فلا تُستخدم لمعايرة الأوزان، والثقة تبقى «منخفضة»."
+)
 GAPS_TERRAIN_ONLY = (
-    "مشتقة من الارتفاع وحده: لا خريطة جيولوجية رقمية، ولا سجل آبار، ولا قياس هبوط. "
-    "لذلك لا تُحسب درجة جدوى ولا ثقة من هذه الطبقة."
+    "الأولوية = 55% تضاريس + 45% ليثولوجيا GLiM. لا غلّة آبار ولا منسوب مسجّل، "
+    "ولا طبقة هبوط رقمية، فالثقة تبقى «منخفضة» ولا تُقرأ كدرجة جدوى."
 )
 
 
@@ -50,14 +65,26 @@ def fetch_tile(tile: str, out_dir: str) -> str:
 
 
 def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
-          west: float, south: float, east: float, north: float, width: int, height: int) -> dict:
+          west: float, south: float, east: float, north: float, width: int, height: int,
+          geology_path: str | None = None, wells_path: str | None = None) -> dict:
     grid = read_hgt(dem_path, tile=tile)
     win = Window(west=west, south=south, east=east, north=north, width=width, height=height)
     elev = mean_elevation(grid, win)
     slope = slope_degrees(elev, win)
     relief = local_relief(elev, win)
-    potential = potential_from_terrain(slope, relief)
+    terrain = potential_from_terrain(slope, relief)
     hazard = terrain_hazard(slope)
+    if not geology_path:
+        geology_path = os.path.join("data", "geology", f"glim-{region_id}.geojson")
+    geo = rasterize(load_geojson(geology_path), west, south, east, north, width, height)
+    if not wells_path:
+        wells_path = os.path.join("data", "wells", f"gwr-boreholes-{region_id}.geojson")
+    well_count = 0
+    if wells_path and os.path.exists(wells_path):
+        with open(wells_path, encoding="utf-8") as handle:
+            well_count = len(json.load(handle).get("features", []))
+    # الأولوية = 55% تضاريس + 45% جيولوجيا. القاعدة معلنة هنا وفي docs.
+    potential = [int(round(0.55 * t + 0.45 * g)) for t, g in zip(terrain, geo.suitability)]
     built_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     source = SOURCE_LABEL.format(tile=tile)
     today = datetime.now(timezone.utc).date().isoformat()
@@ -79,6 +106,15 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
                 "sourceDate": today,
                 "gaps": GAPS_TERRAIN_ONLY,
                 "values": potential,
+            },
+            {
+                "key": "geology",
+                "labelAr": "ملاءمة الوحدة الصخرية (GLiM)",
+                "kind": "factor",
+                "source": GLIM_SOURCE,
+                "sourceDate": GLIM_DATE,
+                "gaps": GLIM_GAPS,
+                "values": geo.suitability,
             },
             {
                 "key": "slope",
@@ -108,11 +144,15 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
                 "values": hazard,
             },
         ],
-        "weights": [{"key": "slope", "weight": 0.65}, {"key": "relief", "weight": 0.35}],
+        "weights": [
+            {"key": "geology", "weight": 0.45},
+            {"key": "slope", "weight": 0.30},
+            {"key": "relief", "weight": 0.25},
+        ],
         "wellBaseline": {
-            "count": 0,
-            "source": "لا سجل آبار رقمي متاح لهذه المنطقة بعد",
-            "note": "بلا آبار معروفة النتيجة لا معايرة ولا ثقة أعلى من «منخفضة».",
+            "count": well_count,
+            "source": WELLS_SOURCE if well_count else "لا سجل آبار رقمي متاح لهذه المنطقة بعد",
+            "note": WELLS_NOTE,
         },
         "calibration": {"calibrated": False, "sampleSize": 0},
         "subsidence": {
@@ -144,6 +184,11 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
         "slopeDeg": {"max": round(max(slope), 1), "mean": round(sum(slope) / len(slope), 1)},
         "potential": {"max": max(potential), "mean": round(sum(potential) / len(potential), 1)},
         "maskCells": {"severe": hazard.count(2), "warning": hazard.count(1)},
+        "geology": {
+            "classes": {GLIM_LEVEL1.get(c, c): n for c, n in geo.counts.items()},
+            "dominant": GLIM_LEVEL1.get(geo.dominant, geo.dominant),
+            "uncoveredCells": geo.counts.get("nd", 0),
+        },
         "source": source,
         "sourceDate": today,
     }
@@ -209,6 +254,8 @@ def main(argv: list[str] | None = None) -> int:
     build_cmd.add_argument("--north", type=float, default=15.50)
     build_cmd.add_argument("--width", type=int, default=200)
     build_cmd.add_argument("--height", type=int, default=200)
+    build_cmd.add_argument("--geology", default=None)
+    build_cmd.add_argument("--wells", default=None)
 
     args = parser.parse_args(argv)
     if args.command == "fetch":
@@ -221,7 +268,8 @@ def main(argv: list[str] | None = None) -> int:
     if not os.path.exists(dem):
         raise SystemExit(f"ملف الارتفاع غير موجود: {dem}. شغّل fetch أولًا.")
     stats = build(args.tile, dem, args.out, args.region_id, args.name_ar,
-                  args.west, args.south, args.east, args.north, args.width, args.height)
+                  args.west, args.south, args.east, args.north, args.width, args.height,
+                  getattr(args, "geology", None), getattr(args, "wells", None))
     print(json.dumps(stats, ensure_ascii=False, indent=2))
     return 0
 

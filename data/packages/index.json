@@ -7,9 +7,9 @@
       "system": "volcanic-highlands",
       "packageVersion": "2026-12-25-srtm",
       "file": "ye-highlands-01.nabaa.json",
-      "bytes": 478416,
-      "checksum": "98b90f956e07d6c9a6b2aa67fb160e1ccfc6f316677f5d503c470951fc0112dd",
-      "builtAt": "2026-12-25T01:55:35Z",
+      "bytes": 600066,
+      "checksum": "42f2901e93f9f490b64ed03cc27896a8122f9349e8330136d1543be03857c534",
+      "builtAt": "2026-12-25T01:59:21Z",
       "sample": false,
       "bbox": {
         "west": 44.1,
@@ -29,7 +29,15 @@
           "kind": "potential",
           "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E044.hgt.gz",
           "sourceDate": "2026-12-25",
-          "gaps": "مشتقة من الارتفاع وحده: لا خريطة جيولوجية رقمية، ولا سجل آبار، ولا قياس هبوط. لذلك لا تُحسب درجة جدوى ولا ثقة من هذه الطبقة."
+          "gaps": "الأولوية = 55% تضاريس + 45% ليثولوجيا GLiM. لا غلّة آبار ولا منسوب مسجّل، ولا طبقة هبوط رقمية، فالثقة تبقى «منخفضة» ولا تُقرأ كدرجة جدوى."
+        },
+        {
+          "key": "geology",
+          "labelAr": "ملاءمة الوحدة الصخرية (GLiM)",
+          "kind": "factor",
+          "source": "GLiM v1.0 — Hartmann & Moosdorf (2012), doi:10.1029/2012GC004370؛ مقياس 1:3,750,000، رخصة CC BY 3.0",
+          "sourceDate": "2012-09-12",
+          "gaps": "مقياس 1:3,750,000: المضلع يغطي كيلومترات، وخلية 111 م تأخذ صنف المضلع الذي يقع فيه مركزها. لا تفصل بين تكوينات متجاورة، ولا تعطي عمقًا ولا سماكة ولا تشققًا مقيسًا."
         },
         {
           "key": "slope",
@@ -67,8 +75,8 @@
           "mean": 5.3
         },
         "potential": {
-          "max": 76,
-          "mean": 46.9
+          "max": 79,
+          "mean": 57.9
         },
         "maskCells": {
           "severe": 2149,
