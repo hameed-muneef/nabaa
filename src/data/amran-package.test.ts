@@ -91,6 +91,18 @@ describe('USGS 1980 calibration context', () => {
     }
   });
 
+  it('keeps seasonal dryness separate from outright failure', () => {
+    if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+    const context = parsed.pkg.payload.calibrationContext;
+    if (!context) throw new Error('no context');
+    const seasonal = context.recordsData.filter((record) => record.outcome === 'seasonalDry');
+    expect(seasonal.length).toBeGreaterThan(0);
+    for (const record of seasonal) {
+      expect(record.note ?? '').toContain('موسميًا');
+    }
+    expect(context.byOutcome?.seasonalDry).toBe(seasonal.length);
+  });
+
   it('never invents an outcome: ambiguous statuses stay null and flagged', () => {
     if (!parsed.ok) throw new Error(parsed.errors.join('; '));
     const context = parsed.pkg.payload.calibrationContext;
@@ -100,7 +112,7 @@ describe('USGS 1980 calibration context', () => {
     for (const record of flagged) {
       expect(record.outcome).toBeNull();
     }
-    const allowed = new Set(['success', 'dry', 'abandoned', null]);
+    const allowed = new Set(['success', 'dry', 'seasonalDry', 'abandoned', null]);
     for (const record of context.recordsData) {
       expect(allowed.has(record.outcome)).toBe(true);
     }

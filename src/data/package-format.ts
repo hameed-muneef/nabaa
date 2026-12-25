@@ -120,6 +120,8 @@ export interface CalibrationContext {
   readonly byOutcome?: {
     readonly success: number;
     readonly dry: number;
+    /** جفت موسميًا: حالة مستقلة عن الجاف المطلق. */
+    readonly seasonalDry?: number;
     readonly abandoned: number;
     readonly unknown: number;
   };

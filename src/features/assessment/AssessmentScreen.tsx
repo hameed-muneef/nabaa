@@ -242,7 +242,7 @@ export function AssessmentScreen({ query }: AssessmentScreenProps) {
             </p>
             {state.pkg.payload.calibrationContext.byOutcome ? (
               <p className="report__text">
-                {`الحالات كما نصّ عليها المصدر: ${state.pkg.payload.calibrationContext.byOutcome.success} ناجحة، و${state.pkg.payload.calibrationContext.byOutcome.dry} جافة، و${state.pkg.payload.calibrationContext.byOutcome.abandoned} مهجورة، و${state.pkg.payload.calibrationContext.byOutcome.unknown} بلا حالة منصوصة.`}
+                {`الحالات كما نصّ عليها المصدر: ${state.pkg.payload.calibrationContext.byOutcome.success} ناجحة، و${state.pkg.payload.calibrationContext.byOutcome.dry} جافة، و${state.pkg.payload.calibrationContext.byOutcome.seasonalDry ?? 0} جفت موسميًا، و${state.pkg.payload.calibrationContext.byOutcome.abandoned} مهجورة، و${state.pkg.payload.calibrationContext.byOutcome.unknown} بلا حالة منصوصة.`}
               </p>
             ) : null}
             {state.pkg.payload.calibrationContext.ambiguousHeld ? (
