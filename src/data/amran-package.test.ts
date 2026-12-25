@@ -15,6 +15,8 @@ const RAW = readFileSync(
 );
 
 const KHAMIR = { lat: 15.9879, lon: 43.9536 };
+// نقطة داخل نطاق العمل المعلن (15°30'–15°55')، جنوب خمر.
+const KHARIF = { lat: 15.86, lon: 44.03 };
 
 function maskAt(pkg: RegionPackage, lat: number, lon: number): number {
   const { bbox, grid } = pkg.payload;
@@ -35,9 +37,18 @@ describe('Amran pilot package', () => {
     expect(parsed.pkg.payload.wellBaseline.count).toBe(0);
   });
 
-  it('ranks at Khamir even with no well record', () => {
+  it('refuses north of the declared window even though the package covers it', () => {
     if (!parsed.ok) throw new Error(parsed.errors.join('; '));
     const result = assess(KHAMIR, parsed.pkg, { radiusM: 1500, topN: 5 });
+    expect(result.kind).toBe('refused');
+    if (result.kind !== 'refused') return;
+    expect(result.code).toBe('outside');
+    expect(result.reason).toContain('نطاق العمل المعلن');
+  });
+
+  it('ranks at Kharif even with no well record', () => {
+    if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+    const result = assess(KHARIF, parsed.pkg, { radiusM: 1500, topN: 5 });
     expect(result.kind).toBe('ranked');
     if (result.kind !== 'ranked') return;
     expect(result.candidates.length).toBeGreaterThan(0);
@@ -46,7 +57,7 @@ describe('Amran pilot package', () => {
 
   it('says plainly that the result is uncalibrated and needs a VES check', () => {
     if (!parsed.ok) throw new Error(parsed.errors.join('; '));
-    const result = assess(KHAMIR, parsed.pkg, { radiusM: 1500, topN: 5 });
+    const result = assess(KHARIF, parsed.pkg, { radiusM: 1500, topN: 5 });
     if (result.kind !== 'ranked') throw new Error('expected ranked');
     const text = result.gaps.join(' ');
     expect(text).toContain('غير معايرة');
@@ -55,7 +66,7 @@ describe('Amran pilot package', () => {
 
   it('never proposes a candidate on a severe no-drill cell', () => {
     if (!parsed.ok) throw new Error(parsed.errors.join('; '));
-    const result = assess(KHAMIR, parsed.pkg, { radiusM: 1500, topN: 5 });
+    const result = assess(KHARIF, parsed.pkg, { radiusM: 1500, topN: 5 });
     if (result.kind !== 'ranked') throw new Error('expected ranked');
     for (const candidate of result.candidates) {
       expect(maskAt(parsed.pkg, candidate.lat, candidate.lon)).toBeLessThan(2);

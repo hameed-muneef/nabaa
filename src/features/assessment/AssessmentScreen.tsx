@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { hrefFor } from '../../app/router';
 import { KnownWellsPanel } from './KnownWellsPanel';
 import { createSavedSites } from '../../data/saved-sites';
+import { syncApprovedWells } from '../../data/approved-wells';
+import type { ApprovedWell } from '../../domain/approved-wells';
 import { SYSTEM_LABELS } from '../../data/package-format';
 import { useDemoPackage } from '../../data/use-package';
 import { assess, type Candidate, type RefusalCode } from '../../domain/ranking';
@@ -30,6 +32,17 @@ export interface AssessmentScreenProps {
 export function AssessmentScreen({ query }: AssessmentScreenProps) {
   const state = useDemoPackage();
   const savedSites = useMemo(() => createSavedSites(), []);
+  const [approvedWells, setApprovedWells] = useState<readonly ApprovedWell[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    void syncApprovedWells().then((result) => {
+      if (alive) setApprovedWells(result.wells);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [savedFlash, setSavedFlash] = useState<string | null>(null);
   const point = useMemo(() => {
     const lat = parseCoordinate(query.get('lat') ?? '', 90);
@@ -39,8 +52,8 @@ export function AssessmentScreen({ query }: AssessmentScreenProps) {
 
   const result = useMemo(() => {
     if (!point || state.status !== 'ready') return null;
-    return assess(point, state.pkg, { radiusM: 1500, topN: 5 });
-  }, [point, state]);
+    return assess(point, state.pkg, { radiusM: 1500, topN: 5, approvedWells });
+  }, [point, state, approvedWells]);
 
   if (!point) {
     return (
@@ -172,6 +185,55 @@ export function AssessmentScreen({ query }: AssessmentScreenProps) {
       )}
 
       <KnownWellsPanel pkg={state.pkg} point={point} />
+
+      <div className="card wells-confidence">
+        <h2 className="card__title">{ar.wellsConfidence.title}</h2>
+        <p>
+          <strong>{ar.wellsConfidence[result.wellsConfidence]}</strong> — {result.wellsReason}
+        </p>
+        <p className="assess__meta">{ar.wellsConfidence.note}</p>
+        {result.caveats.length > 0 ? (
+          <ul className="plain-list">
+            {result.caveats.map((caveat) => (
+              <li key={caveat}>{caveat}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+
+      <div className="card decline">
+        <h2 className="card__title">{ar.decline.title}</h2>
+        <h3 className="report__subtitle">{ar.decline.groundTitle}</h3>
+        <p className="report__text">
+          {ar.decline.groundBody(
+            state.pkg.payload.subsidence.maxRateCmPerYear,
+            state.pkg.payload.subsidence.periodAr,
+            state.pkg.payload.subsidence.sourceAr,
+          )}
+        </p>
+        <h3 className="report__subtitle">{ar.decline.waterTitle}</h3>
+        <p className="report__text">{ar.decline.waterBody}</p>
+        <p className="report__text">{ar.decline.waterSources}</p>
+        <p className="assess__meta">{ar.decline.caution}</p>
+      </div>
+
+      <details className="card published">
+        <summary className="card__title">{ar.published.title}</summary>
+        <ul className="plain-list">
+          {ar.published.items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+        <ul className="plain-list">
+          {ar.published.sources.map((source) => (
+            <li key={source}>
+              <a href={source} dir="ltr" rel="noreferrer noopener" target="_blank">
+                {source}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
 
       <details className="card report">
         <summary className="card__title">{ar.assessment.report}</summary>

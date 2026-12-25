@@ -1,15 +1,43 @@
 /**
  * مساهمة بئر: التحقق قبل الطابور، والرسائل بالعربية كما يراها المستخدم.
- * القاعدة: بلا إحداثيات أو بلا نتيجة لا شيء يدخل الطابور أصلًا.
+ * القاعدة: بلا إحداثيات أو بلا حالة لا شيء يدخل الطابور أصلًا.
+ *
+ * الحقول هنا هي حقول المواصفات: سنة الحفر، العمق الكلي، المنسوب الساكن وتاريخ قياسه،
+ * الإنتاجية، نوع الصخور، الملوحة، الحالة، ومصدر المعلومة.
  */
 
-export type WellOutcome = 'success' | 'dry' | 'salty';
+export type WellOutcome = 'success' | 'weak' | 'dry' | 'dried_later' | 'salty';
 
+/** الحالات الأربع التي يراها المستخدم، و«مالح» القديمة تبقى مقبولة. */
 export const OUTCOME_LABELS: Record<WellOutcome, string> = {
-  success: 'نجح',
-  dry: 'جاف',
-  salty: 'مالح',
+  success: 'منتجة',
+  weak: 'ضعيفة',
+  dry: 'جافة',
+  dried_later: 'جفت لاحقًا',
+  salty: 'مالحة',
 };
+
+export const INFORMATION_SOURCE_LABELS = {
+  owner: 'صاحب البئر',
+  driller: 'الحفّار',
+  engineer: 'مهندس مياه',
+  field_visit: 'زيارة ميدانية',
+  document: 'مستند أو تقرير',
+  other: 'مصدر آخر',
+  unknown: 'غير معروف',
+} as const;
+
+export type InformationSource = keyof typeof INFORMATION_SOURCE_LABELS;
+
+export const ROCK_TYPES = [
+  'حجر جيري (مجموعة عمران)',
+  'بازلت',
+  'توف بركاني',
+  'رواسب وادية (غرين ورمل)',
+  'صخور رسوبية مختلطة',
+  'جرانيت أو صخور متحولة',
+  'غير معروف',
+] as const;
 
 export interface WellSubmissionDraft {
   readonly outcome: WellOutcome | null;
@@ -18,21 +46,17 @@ export interface WellSubmissionDraft {
   readonly accuracyM: number | null;
   readonly depthM: number | null;
   readonly waterDepthM: number | null;
+  readonly waterLevelDate: string | null;
+  readonly yieldLps: number | null;
+  readonly rockType: string | null;
+  readonly informationSource: InformationSource | null;
   readonly drilledOn: string | null;
   readonly note: string;
   readonly contributorRef: string | null;
 }
 
-export interface ValidatedSubmission {
+export interface ValidatedSubmission extends Omit<WellSubmissionDraft, 'outcome'> {
   readonly outcome: WellOutcome;
-  readonly lat: number;
-  readonly lon: number;
-  readonly accuracyM: number | null;
-  readonly depthM: number | null;
-  readonly waterDepthM: number | null;
-  readonly drilledOn: string | null;
-  readonly note: string | null;
-  readonly contributorRef: string | null;
 }
 
 export type ValidationResult =
@@ -43,11 +67,18 @@ function positiveOrNull(value: number | null): number | null {
   return value !== null && Number.isFinite(value) && value > 0 ? value : null;
 }
 
+/** الإنتاجية تقبل الصفر: بئر بلا إنتاج رقم حقيقي لا فراغ. */
+function nonNegativeOrNull(value: number | null): number | null {
+  return value !== null && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+const DATE_PATTERN = /^\d{4}(-\d{2}(-\d{2})?)?$/;
+
 export function validateSubmission(draft: WellSubmissionDraft): ValidationResult {
   const errors: string[] = [];
 
   if (!draft.outcome) {
-    errors.push('اختر نتيجة البئر: نجح أو جاف أو مالح.');
+    errors.push('اختر حالة البئر: منتجة، ضعيفة، جافة، أو جفت لاحقًا.');
   }
   if (draft.lat === null || draft.lon === null) {
     errors.push('لا يمكن حفظ بئر بلا موقع. خذ الموقع من الهاتف أو أدخل الإحداثيات.');
@@ -59,10 +90,22 @@ export function validateSubmission(draft: WellSubmissionDraft): ValidationResult
     errors.push('دقة الموقع غير معقولة، أعد أخذ الموقع.');
   }
   if (draft.waterDepthM !== null && draft.depthM !== null && draft.waterDepthM > draft.depthM) {
-    errors.push('عمق الماء أكبر من عمق الحفر: راجع الرقمين.');
+    errors.push('منسوب الماء أعمق من عمق الحفر: راجع الرقمين.');
   }
-  if (draft.drilledOn && !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(draft.drilledOn)) {
+  if (draft.drilledOn && !DATE_PATTERN.test(draft.drilledOn)) {
     errors.push('تاريخ الحفر يُكتب سنة أو سنة-شهر أو سنة-شهر-يوم.');
+  }
+  if (draft.waterLevelDate && !DATE_PATTERN.test(draft.waterLevelDate)) {
+    errors.push('تاريخ قياس المنسوب يُكتب سنة أو سنة-شهر أو سنة-شهر-يوم.');
+  }
+  if (draft.waterDepthM !== null && !draft.waterLevelDate) {
+    errors.push('مع منسوب الماء لا بد من تاريخ قياسه، وإلا صار رقمًا بلا زمن.');
+  }
+  if (draft.yieldLps !== null && (draft.yieldLps < 0 || draft.yieldLps > 200)) {
+    errors.push('الإنتاجية باللتر/ثانية خارج المدى المعقول (0 إلى 200).');
+  }
+  if (draft.outcome === 'dry' && draft.waterDepthM !== null) {
+    errors.push('بئر جافة لا يكون لها منسوب ماء. احذف المنسوب أو صحّح الحالة.');
   }
 
   if (errors.length > 0 || !draft.outcome || draft.lat === null || draft.lon === null) {
@@ -78,9 +121,13 @@ export function validateSubmission(draft: WellSubmissionDraft): ValidationResult
       accuracyM: positiveOrNull(draft.accuracyM),
       depthM: positiveOrNull(draft.depthM),
       waterDepthM: positiveOrNull(draft.waterDepthM),
-      drilledOn: draft.drilledOn || null,
-      note: draft.note.trim() === '' ? null : draft.note.trim(),
-      contributorRef: draft.contributorRef || null,
+      waterLevelDate: draft.waterLevelDate,
+      yieldLps: nonNegativeOrNull(draft.yieldLps),
+      rockType: draft.rockType,
+      informationSource: draft.informationSource,
+      drilledOn: draft.drilledOn,
+      note: draft.note.trim(),
+      contributorRef: draft.contributorRef,
     },
   };
 }

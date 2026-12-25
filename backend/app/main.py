@@ -103,7 +103,10 @@ class ContributionIn(BaseModel):
     claimed_outcome: str = "unknown"
     depth_m: float | None = None
     static_level_m: float | None = None
+    water_level_date: str | None = None
     yield_lps: float | None = None
+    rock_type: str | None = None
+    information_source: str | None = None
     salinity_tds_ec: float | None = None
     salinity_note: str | None = None
     drilled_on: str | None = None
@@ -130,6 +133,58 @@ def _metres(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dlon = math.radians(lon2 - lon1)
     h = math.sin(dlat / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2) ** 2
     return 2 * 6_371_008.8 * math.asin(min(1.0, math.sqrt(h)))
+
+
+@app.get("/api/v1/wells/approved")
+def wells_approved() -> dict:
+    """الآبار المعتمدة فقط: ما دخل الحساب. لا شيء في الانتظار يظهر هنا."""
+    rows = []
+    for well in wells_module.store().approved():
+        rows.append(
+            {
+                "id": well["id"],
+                "lat": well["lat"],
+                "lon": well["lon"],
+                "outcome": well["outcome"],
+                "depthM": well.get("depth_m"),
+                "waterDepthM": well.get("static_level_m"),
+                "waterLevelDate": well.get("water_level_date"),
+                "reviewedAt": well.get("verified_at"),
+            }
+        )
+    return {"count": len(rows), "wells": rows}
+
+
+@app.get("/api/v1/admin/wells/pending")
+def wells_pending(x_admin_token: str | None = Header(default=None)) -> dict:
+    """قائمة المراجعة: كل ما ينتظر قرار مشرف، بلا حساب."""
+    expected = os.environ.get("NABAA_ADMIN_TOKEN")
+    if not expected:
+        raise HTTPException(status_code=503, detail="المراجعة معطَّلة: لم يُضبط NABAA_ADMIN_TOKEN.")
+    if x_admin_token != expected:
+        raise HTTPException(status_code=403, detail="رمز إداري غير صحيح")
+    rows = []
+    for contribution in wells_module.store().all():
+        if contribution.status != "pending":
+            continue
+        rows.append(
+            {
+                "id": contribution.id,
+                "lat": contribution.lat,
+                "lon": contribution.lon,
+                "outcome": contribution.claimed_outcome,
+                "depth_m": contribution.depth_m,
+                "static_level_m": contribution.static_level_m,
+                "water_level_date": contribution.water_level_date,
+                "yield_lps": contribution.yield_lps,
+                "rock_type": contribution.rock_type,
+                "information_source": contribution.information_source,
+                "coordinate_type": contribution.coordinate_type,
+                "source": contribution.source,
+                "notes": contribution.notes,
+            }
+        )
+    return {"count": len(rows), "pending": rows}
 
 
 @app.get("/api/v1/wells/nearby")
@@ -198,7 +253,7 @@ def verify_well(
     if x_admin_token != expected:
         raise HTTPException(status_code=403, detail="رمز إداري غير صحيح")
     if payload.outcome not in wells_module.OUTCOMES or payload.outcome == "unknown":
-        raise HTTPException(status_code=422, detail="التحقق يحتاج نتيجة معروفة: success أو dry")
+        raise HTTPException(status_code=422, detail="التحقق يحتاج نتيجة معروفة، لا unknown")
     if payload.verification not in wells_module.VERIFICATIONS or payload.verification == "claim":
         raise HTTPException(
             status_code=422,
@@ -219,6 +274,10 @@ class AmendIn(BaseModel):
     reviewer: str
     depth_m: float | None = None
     static_level_m: float | None = None
+    water_level_date: str | None = None
+    yield_lps: float | None = None
+    rock_type: str | None = None
+    information_source: str | None = None
     salinity_tds_ec: float | None = None
     salinity_note: str | None = None
     drilled_on: str | None = None
@@ -258,6 +317,10 @@ def amend_well(
         "depth_m": updated.depth_m,
         "drilled_on": updated.drilled_on,
         "static_level_m": updated.static_level_m,
+        "water_level_date": updated.water_level_date,
+        "yield_lps": updated.yield_lps,
+        "rock_type": updated.rock_type,
+        "information_source": updated.information_source,
         "salinity_tds_ec": updated.salinity_tds_ec,
         "salinity_note": updated.salinity_note,
         "elevation_m": updated.elevation_m,

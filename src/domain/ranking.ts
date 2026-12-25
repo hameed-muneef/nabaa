@@ -5,6 +5,8 @@
  */
 
 import { evaluateSite, type Confidence } from './confidence';
+import { coverageStatus, inRaidaDataGap } from './coverage';
+import { wellsConfidenceFor, type ApprovedWell, type WellsConfidence } from './approved-wells';
 import {
   cellCenter,
   cellOf,
@@ -46,9 +48,14 @@ export type Assessment =
       readonly sample: boolean;
       readonly excludedByMask: number;
       readonly searchedCells: number;
+      readonly wellsConfidence: WellsConfidence;
+      readonly wellsReason: string;
+      readonly caveats: readonly string[];
     };
 
 export interface AssessOptions {
+  /** الآبار المعتمدة فقط. البلاغات في الانتظار لا تدخل هنا. */
+  readonly approvedWells?: readonly ApprovedWell[];
   /** نصف قطر البحث بالمتر. */
   readonly radiusM?: number;
   /** أقصى عدد مواقع مقترحة. */
@@ -132,6 +139,22 @@ export function assess(
   const minSeparationM = options.minSeparationM ?? DEFAULTS.minSeparationM;
   const gaps = baseGaps(pkg);
   const sample = pkg.payload.sample;
+
+  // نطاق العمل المعلن لهذه الحزمة. خارجه لا درجة، والنص يقول أيّ نطاق رفض النقطة.
+  const coverage = coverageStatus(pkg, point);
+  if (coverage !== 'inside') {
+    const declared = pkg.payload.coverage ?? pkg.payload.bbox;
+    return {
+      kind: 'refused',
+      code: 'outside',
+      reason:
+        coverage === 'outside-declared'
+          ? `لا توجد تغطية: النقطة خارج نطاق العمل المعلن (${declared.south}–${declared.north} شمالًا، ${declared.west}–${declared.east} شرقًا)، مع أن الحزمة تحمل بيانات أوسع. النطاق قرار صاحب المشروع، فلا نحسب خارجه.`
+          : 'لا توجد تغطية: النقطة خارج حدود الحزمة المنزّلة.',
+      gaps,
+      sample,
+    };
+  }
 
   if (!packageCovers(pkg, point)) {
     return {
@@ -235,6 +258,13 @@ export function assess(
         cellGaps.push('هبوط أرضي متوسط مسجّل في هذه الخلية: تحقّق قبل الحفر.');
       }
 
+      if (inRaidaDataGap(center)) {
+        // شرق ريدة وشمال شرقها: ثغرة بيانات، لا خلاف بين دراستين.
+        cellGaps.push(
+          'شرق ريدة وشمال شرقها: بيانات غير كافية. حفر USGS الجافة هناك كانت في البازلت ونتيجتها غير حاسمة، فلا نستنتج منها شيئًا.',
+        );
+      }
+
       scored.push({
         lat: center.lat,
         lon: center.lon,
@@ -261,6 +291,14 @@ export function assess(
   }
 
   const confidence: Confidence = candidates[0]?.confidence ?? 'low';
+  const wells = wellsConfidenceFor(point, options.approvedWells ?? []);
+  const caveats: string[] = [];
+  if (wells.level === 'none') {
+    caveats.push('لا بئر معتمد قريب، فلا شيء يعاير هذا الموضع.');
+  }
+  if (inRaidaDataGap(point)) {
+    caveats.push('شرق ريدة وشمال شرقها: بيانات غير كافية، والثقة منخفضة.');
+  }
 
   return {
     kind: 'ranked',
@@ -270,5 +308,8 @@ export function assess(
     sample,
     excludedByMask,
     searchedCells,
+    wellsConfidence: wells.level,
+    wellsReason: wells.reason,
+    caveats,
   };
 }

@@ -4,6 +4,7 @@ export type RoutePath =
   | '/assessment'
   | '/sources'
   | '/wells'
+  | '/review'
   | '/saved'
   | '/settings';
 
@@ -21,5 +22,6 @@ export const routes: readonly RouteDefinition[] = [
   { path: '/settings', label: 'الإعدادات', inNav: true },
   { path: '/assessment', label: 'التوصية', inNav: false },
   { path: '/wells', label: 'الآبار', inNav: false },
+  { path: '/review', label: 'المراجعة', inNav: false },
   { path: '/saved', label: 'المحفوظات', inNav: true },
 ];

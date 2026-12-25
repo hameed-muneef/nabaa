@@ -38,12 +38,16 @@ describe('validateSubmission', () => {
       accuracyM: null,
       depthM: null,
       waterDepthM: null,
+      waterLevelDate: null,
+      yieldLps: null,
+      rockType: null,
+      informationSource: null,
       drilledOn: null,
       note: '',
       contributorRef: null,
     });
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.errors.join(' ')).toContain('نتيجة البئر');
+    if (!result.ok) expect(result.errors.join(' ')).toContain('حالة البئر');
   });
 
   it('refuses a submission with no coordinates', () => {
@@ -54,6 +58,10 @@ describe('validateSubmission', () => {
       accuracyM: null,
       depthM: null,
       waterDepthM: null,
+      waterLevelDate: null,
+      yieldLps: null,
+      rockType: null,
+      informationSource: null,
       drilledOn: null,
       note: '',
       contributorRef: null,
@@ -75,7 +83,7 @@ describe('validateSubmission', () => {
       contributorRef: null,
     });
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.errors.join(' ')).toContain('عمق الماء');
+    if (!result.ok) expect(result.errors.join(' ')).toContain('منسوب الماء أعمق');
   });
 
   it('accepts a complete submission and trims the note', () => {
@@ -86,6 +94,10 @@ describe('validateSubmission', () => {
       accuracyM: 12,
       depthM: 90,
       waterDepthM: 40,
+      waterLevelDate: '2023',
+      yieldLps: 2.5,
+      rockType: 'حجر جيري (مجموعة عمران)',
+      informationSource: 'owner',
       drilledOn: '2023-05',
       note: '  مالح  ',
       contributorRef: null,

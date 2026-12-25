@@ -14,7 +14,11 @@ from typing import Any
 
 from .config import settings
 
-OUTCOMES = ("success", "dry", "salty", "unknown")
+# الحالات الأربع التي يطلبها المستخدم، مع "salty" القديمة و"unknown" للمجهول.
+# success = منتجة، weak = ضعيفة، dry = جافة، dried_later = جفت لاحقًا.
+OUTCOMES = ("success", "weak", "dry", "dried_later", "salty", "unknown")
+# مصدر المعلومة: من قال هذا الرقم. ليس درجة إثبات؛ الإثبات حقل آخر.
+INFORMATION_SOURCES = ("owner", "driller", "engineer", "field_visit", "document", "other", "unknown")
 # كيف حُصل على الإحداثيات. قراءة من خريطة ليست قياسًا ميدانيًا، ولا تُسمّى كذلك.
 COORDINATE_TYPES = ("measured_gps", "read_from_map", "reported_text", "unknown")
 VERIFICATIONS = ("claim", "witnessed", "documented")
@@ -33,7 +37,10 @@ class Contribution:
     claimed_outcome: str = "unknown"
     depth_m: float | None = None
     static_level_m: float | None = None
+    water_level_date: str | None = None
     yield_lps: float | None = None
+    rock_type: str | None = None
+    information_source: str | None = None
     salinity_tds_ec: float | None = None
     salinity_note: str | None = None
     drilled_on: str | None = None
@@ -79,6 +86,9 @@ class FileStore:
             claimed_outcome=payload.get("claimed_outcome", "unknown"),
             depth_m=payload.get("depth_m"),
             static_level_m=payload.get("static_level_m"),
+            water_level_date=payload.get("water_level_date"),
+            rock_type=payload.get("rock_type"),
+            information_source=payload.get("information_source"),
             yield_lps=payload.get("yield_lps"),
             salinity_tds_ec=payload.get("salinity_tds_ec"),
             salinity_note=payload.get("salinity_note"),
@@ -93,6 +103,9 @@ class FileStore:
         data["contributions"].append(asdict(contribution))
         self._write(data)
         return contribution
+
+    def approved(self) -> list[dict[str, Any]]:
+        return list(self._read()["wells"])
 
     def all(self) -> list[Contribution]:
         return [Contribution(**row) for row in self._read()["contributions"]]
@@ -131,10 +144,13 @@ class FileStore:
                 "verification": verification,
                 "depth_m": target.get("depth_m"),
                 "static_level_m": target.get("static_level_m"),
+                "water_level_date": target.get("water_level_date"),
+                "rock_type": target.get("rock_type"),
+                "information_source": target.get("information_source"),
                 "yield_lps": target.get("yield_lps"),
                 "salinity_tds_ec": target.get("salinity_tds_ec"),
                 "salinity_note": target.get("salinity_note"),
-                "host_lithology": target.get("host_lithology"),
+                "host_lithology": target.get("host_lithology") or target.get("rock_type"),
                 "coordinate_type": target.get("coordinate_type"),
                 "elevation_m": target.get("elevation_m"),
                 "verified_by": reviewer,

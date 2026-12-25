@@ -25,12 +25,14 @@ PAYLOAD_KEYS = (
     "regionNameAr",
     "system",
     "bbox",
+    "coverage",
     "grid",
     "layers",
     "weights",
     "wellBaseline",
     "wellsReference",
     "calibration",
+    "calibrationContext",
     "subsidence",
     "permitNotice",
     "sample",
@@ -55,7 +57,7 @@ def checksum_of(payload: dict[str, Any]) -> str:
 
 
 # حقول اختيارية: غيابها لا يفسد الحزمة، وحضورها يأخذ موضعه في الترتيب نفسه.
-OPTIONAL_KEYS = ("wellsReference",)
+OPTIONAL_KEYS = ("coverage", "wellsReference", "calibrationContext")
 
 
 def build_package(payload: dict[str, Any]) -> dict[str, Any]:
@@ -123,6 +125,28 @@ def validate_package(package: dict[str, Any]) -> list[str]:
     baseline = payload.get("wellBaseline") or {}
     if not isinstance(baseline.get("count"), int) or baseline.get("count") < 0:
         errors.append("سجل الآبار غير صالح.")
+    coverage = payload.get("coverage")
+    if coverage is not None:
+        bbox = payload.get("bbox") or {}
+        if not all(isinstance(coverage.get(side), (int, float)) for side in ("west", "south", "east", "north")):
+            errors.append("نطاق العمل المعلن (coverage) غير صالح.")
+        elif coverage["west"] < bbox.get("west", 0) - 1e-9 or coverage["east"] > bbox.get("east", 0) + 1e-9 or \
+                coverage["south"] < bbox.get("south", 0) - 1e-9 or coverage["north"] > bbox.get("north", 0) + 1e-9:
+            errors.append("نطاق العمل المعلن أوسع من حدود الحزمة، ولا يمكن أن يعد ببيانات لا تحملها.")
+
+    context = payload.get("calibrationContext")
+    if context is not None:
+        if context.get("notWellRecords") is not True:
+            errors.append("سياق المعايرة يجب أن يُعلن أنه ليس سجلات آبار مقدَّمة.")
+        records = context.get("recordsData") or []
+        if not isinstance(context.get("records"), int) or context.get("records") != len(records):
+            errors.append("سياق المعايرة بعدد سجلات مخالف لعدده المعلن.")
+        for record in records:
+            if record.get("lat") is not None or record.get("lon") is not None:
+                if not isinstance(record.get("lat"), (int, float)) or not isinstance(record.get("lon"), (int, float)):
+                    errors.append("سياق المعايرة فيه إحداثي غير صالح.")
+                    break
+
     reference = payload.get("wellsReference")
     if reference is not None:
         points = reference.get("points") or []

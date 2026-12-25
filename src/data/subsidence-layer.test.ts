@@ -70,12 +70,25 @@ describe('subsidence layer (Sentinel-1 InSAR)', () => {
     const { bbox, grid } = pkg.payload;
     const layer = pkg.payload.layers.find((item) => item.key === 'subsidence');
     if (!layer) throw new Error('no subsidence layer');
-    const index = layer.values.findIndex((value) => value === 2);
-    expect(index).toBeGreaterThanOrEqual(0);
-    const row = Math.floor(index / grid.width);
-    const col = index % grid.width;
-    const lat = bbox.north - (row + 0.5) * grid.cellSizeDeg;
-    const lon = bbox.west + (col + 0.5) * grid.cellSizeDeg;
+    // خلية هبوط شديد داخل نطاق العمل المعلن، وإلا رفضها النطاق قبل الحجب.
+    const coverage = pkg.payload.coverage ?? bbox;
+    let found: { lat: number; lon: number } | null = null;
+    layer.values.forEach((value, index) => {
+      if (value !== 2 || found) return;
+      const row = Math.floor(index / grid.width);
+      const col = index % grid.width;
+      const cellLat = bbox.north - (row + 0.5) * grid.cellSizeDeg;
+      const cellLon = bbox.west + (col + 0.5) * grid.cellSizeDeg;
+      if (
+        cellLat >= coverage.south && cellLat <= coverage.north &&
+        cellLon >= coverage.west && cellLon <= coverage.east
+      ) {
+        found = { lat: cellLat, lon: cellLon };
+      }
+    });
+    expect(found).not.toBeNull();
+    if (!found) return;
+    const { lat, lon } = found;
     const result = assess({ lat, lon }, pkg, { radiusM: 500 });
     expect(result.kind).toBe('refused');
     if (result.kind === 'refused') expect(result.code).toBe('no-drill');

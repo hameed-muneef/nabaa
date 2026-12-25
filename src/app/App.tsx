@@ -7,6 +7,7 @@ import { SavedScreen } from '../features/saved/SavedScreen';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { SourcesScreen } from '../features/sources/SourcesScreen';
 import { WellFormScreen } from '../features/wells/WellFormScreen';
+import { ReviewScreen } from '../features/review/ReviewScreen';
 import { ar } from '../i18n/ar';
 
 const navRoutes = routes.filter((route) => route.inNav);
@@ -24,6 +25,8 @@ export function App() {
         return <SourcesScreen />;
       case '/wells':
         return <WellFormScreen />;
+      case '/review':
+        return <ReviewScreen />;
       case '/saved':
         return <SavedScreen />;
       case '/settings':

@@ -141,3 +141,57 @@
 .wells__honest {
   margin-top: 14px;
 }
+
+/* الاستيراد والتصدير: الزرّان في صف واحد، والملف مخفي داخل زرّه. */
+.wells__file {
+  display: none;
+}
+
+.wells__csv .wells__row {
+  align-items: stretch;
+}
+
+.wells__csv .button {
+  text-align: center;
+  white-space: normal;
+  line-height: 1.5;
+  padding: 0.6rem 0.5rem;
+  cursor: pointer;
+}
+
+.wells__csv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  table-layout: fixed;
+  margin-top: 0.6rem;
+}
+
+.wells__csv-table th,
+.wells__csv-table td {
+  padding: 0.28rem 0.3rem;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  text-align: start;
+  vertical-align: top;
+  word-break: break-word;
+}
+
+.wells__csv-table th:nth-child(1),
+.wells__csv-table td:nth-child(1) {
+  width: 3rem;
+}
+
+.wells__csv-table th:nth-child(2),
+.wells__csv-table td:nth-child(2) {
+  width: 4.2rem;
+}
+
+.wells__csv-bad td:nth-child(2) {
+  color: #a33;
+  font-weight: 700;
+}
+
+.wells__csv-ok td:nth-child(2) {
+  color: #2f6b46;
+  font-weight: 700;
+}

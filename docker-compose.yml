@@ -1,0 +1,51 @@
+# تشغيل كامل بأمر واحد: docker compose up
+#
+# ثلاث خدمات: قاعدة PostGIS، خادم FastAPI للمزامنة والمراجعة، وواجهة ثابتة.
+# الحساب نفسه يجري داخل التطبيق، فإذا توقف الخادم بقي التطبيق يعمل بما حمّله.
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: nabaa
+      POSTGRES_USER: nabaa
+      POSTGRES_PASSWORD: nabaa_dev_only
+    volumes:
+      - nabaa-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nabaa -d nabaa"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "5432:5432"
+
+  api:
+    build:
+      context: ./backend
+    environment:
+      DATABASE_URL: postgresql://nabaa:nabaa_dev_only@db:5432/nabaa
+      NABAA_ADMIN_TOKEN: ${NABAA_ADMIN_TOKEN:-field-admin-2026}
+      NABAA_PACKAGE_DIR: /app/data/packages
+      NABAA_STAGING_FILE: /app/data/staging.json
+      NABAA_CORS_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        VITE_API_BASE: http://localhost:8000
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+
+volumes:
+  nabaa-db:

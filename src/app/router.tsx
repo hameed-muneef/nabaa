@@ -13,6 +13,7 @@ const KNOWN: readonly RoutePath[] = [
   '/assessment',
   '/sources',
   '/wells',
+  '/review',
   '/saved',
   '/settings',
 ];

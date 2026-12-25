@@ -102,6 +102,33 @@ export interface WellsReference {
   readonly points: readonly ReferenceWell[];
 }
 
+/** سياق من مسح قديم: ليس سجلات آبار مقدَّمة، ولا يدخل أي حساب مكاني بلا إحداثيين. */
+export interface CalibrationContext {
+  readonly source: string;
+  readonly sourceUrl: string;
+  readonly surveyYears: string;
+  readonly records: number;
+  readonly placeable: boolean;
+  readonly coordinateType: string;
+  readonly notWellRecords: true;
+  readonly rule: string;
+  readonly gaps: string;
+  readonly recordsData: readonly {
+    readonly wellRef: string;
+    readonly localityText: string | null;
+    readonly lat: number | null;
+    readonly lon: number | null;
+    readonly drilledYear: number | null;
+    readonly totalDepthM: number | null;
+    readonly staticLevelM: number | null;
+    readonly yieldLps: number | null;
+    readonly specificConductanceUScm: number | null;
+    readonly outcome: string | null;
+    readonly rockType: string | null;
+    readonly note: string | null;
+  }[];
+}
+
 export interface PackagePayload {
   readonly schemaVersion: number;
   readonly packageVersion: string;
@@ -109,6 +136,8 @@ export interface PackagePayload {
   readonly regionNameAr: string;
   readonly system: SystemId;
   readonly bbox: BoundingBox;
+  /** نطاق العمل المعلن لهذه الحزمة. غيابه يعني أن حدود الحزمة هي نطاقها. */
+  readonly coverage?: BoundingBox;
   readonly grid: GridSpec;
   readonly layers: readonly LayerMeta[];
   readonly weights: readonly WeightEntry[];
@@ -116,6 +145,8 @@ export interface PackagePayload {
   /** طبقة مرجعية للعرض فقط؛ لا تدخل في الدرجة ولا في المعايرة. */
   readonly wellsReference?: WellsReference;
   readonly calibration: Calibration;
+  /** سياق مسح USGS القديم؛ للعرض والتفسير فقط. */
+  readonly calibrationContext?: CalibrationContext;
   readonly subsidence: SubsidenceMeta;
   readonly permitNotice: PermitNotice;
   /** true تعني أن هذا ملف تجريبي للاختبار، ويجب ألا يُعرض كبيانات حقيقية. */
