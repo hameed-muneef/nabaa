@@ -6,6 +6,7 @@
  */
 
 import {
+  COORDINATE_TYPE_LABELS,
   INFORMATION_SOURCE_LABELS,
   OUTCOME_LABELS,
   validateSubmission,
@@ -17,6 +18,7 @@ import {
 export const CSV_COLUMNS = [
   'lat',
   'lon',
+  'coordinate_type',
   'status',
   'depth_m',
   'water_level_m',
@@ -57,6 +59,13 @@ const OUTCOME_BY_TEXT: Record<string, WellOutcome> = {
   salty: 'salty',
   'مالحة': 'salty',
 };
+
+const COORDINATE_BY_TEXT: Record<string, string> = Object.fromEntries(
+  Object.entries(COORDINATE_TYPE_LABELS).flatMap(([key, label]) => [
+    [key, key],
+    [label, key],
+  ]),
+) as Record<string, string>;
 
 const SOURCE_BY_TEXT: Record<string, InformationSource> = Object.fromEntries(
   Object.entries(INFORMATION_SOURCE_LABELS).map(([key, label]) => [label, key as InformationSource]),
@@ -121,6 +130,11 @@ export function parseWellsCsv(text: string): CsvParseResult {
         ? (sourceText as InformationSource)
         : null);
 
+    const coordinateText = raw.coordinate_type ?? '';
+    const coordinateType =
+      COORDINATE_BY_TEXT[coordinateText] ??
+      COORDINATE_BY_TEXT[coordinateText.toLowerCase()] ??
+      null;
     const lat = numberOrNull(raw.lat);
     const lon = numberOrNull(raw.lon);
     const result = validateSubmission({
@@ -137,6 +151,7 @@ export function parseWellsCsv(text: string): CsvParseResult {
       drilledOn: raw.drilled_on || null,
       note: raw.note ?? '',
       contributorRef: null,
+      coordinateType,
     });
 
     const errors = result.ok ? [] : [...result.errors];
@@ -180,6 +195,7 @@ export function wellsToCsv(
     readonly note?: string | null;
     readonly accuracyM?: number | null;
     readonly informationSource?: string | null;
+    readonly coordinateType?: string | null;
   }[],
 ): string {
   const lines = [CSV_COLUMNS.join(',')];
@@ -188,6 +204,7 @@ export function wellsToCsv(
       [
         String(row.lat),
         String(row.lon),
+        row.coordinateType ?? '',
         outcomeKeyOf(row.outcome),
         row.depthM ?? '',
         row.waterDepthM ?? '',

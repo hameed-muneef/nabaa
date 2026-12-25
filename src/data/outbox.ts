@@ -125,6 +125,7 @@ export async function flushOutbox(
           drilled_on: submission.drilledOn,
           notes: submission.note,
           contributor_ref: submission.contributorRef,
+          coordinate_type: submission.coordinateType ?? 'unknown',
         }),
       });
       if (response.ok) {

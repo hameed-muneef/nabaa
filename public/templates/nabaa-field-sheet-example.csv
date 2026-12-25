@@ -1,0 +1,4 @@
+lat,lon,coordinate_type,status,depth_m,water_level_m,water_level_date,yield_lps,rock_type,salinity_ec,drilled_on,information_source,accuracy_m,note
+15.780210,43.951730,read_from_map,success,300,210,2024-03,12,حجر جيري (مجموعة عمران),,2022,owner,,العمق تقريبي: قال المبلغ حوالي 300
+15.842110,43.880450,read_from_map,dry,420,,,,بازلت,,2023,driller,,بئر جاف كما أفاد الحفار
+15.612345,44.101234,measured_gps,weak,180,95,2025-01,2.5,توف بركاني,,2024,field_visit,9,

@@ -35,6 +35,8 @@ export function WellFormScreen() {
   const [lat, setLat] = useState('');
   const [lon, setLon] = useState('');
   const [accuracy, setAccuracy] = useState<number | null>(null);
+  // كيف أُخذ الموقع: من الهاتف قياس، ومن كتابة قراءة من خريطة. لا يُخلطان.
+  const [coordinateType, setCoordinateType] = useState<'measured_gps' | 'read_from_map'>('read_from_map');
   const [depth, setDepth] = useState('');
   const [waterDepth, setWaterDepth] = useState('');
   const [waterLevelDate, setWaterLevelDate] = useState('');
@@ -80,6 +82,7 @@ export function WellFormScreen() {
         setLat(position.coords.latitude.toFixed(6));
         setLon(position.coords.longitude.toFixed(6));
         setAccuracy(Math.round(position.coords.accuracy));
+        setCoordinateType('measured_gps');
         setLocating(false);
       },
       () => {
@@ -106,6 +109,7 @@ export function WellFormScreen() {
       drilledOn: drilledOn.trim() === '' ? null : drilledOn.trim(),
       note,
       contributorRef: null,
+      coordinateType,
     });
     if (!result.ok) {
       setErrors([...result.errors]);

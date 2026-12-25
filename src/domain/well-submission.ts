@@ -29,6 +29,15 @@ export const INFORMATION_SOURCE_LABELS = {
 
 export type InformationSource = keyof typeof INFORMATION_SOURCE_LABELS;
 
+export const COORDINATE_TYPE_LABELS = {
+  measured_gps: 'قياس GPS',
+  read_from_map: 'قراءة من خريطة',
+  reported_text: 'وصف نصي',
+  unknown: 'غير معروف',
+} as const;
+
+export type CoordinateType = keyof typeof COORDINATE_TYPE_LABELS;
+
 export const ROCK_TYPES = [
   'حجر جيري (مجموعة عمران)',
   'بازلت',
@@ -53,6 +62,8 @@ export interface WellSubmissionDraft {
   readonly drilledOn: string | null;
   readonly note: string;
   readonly contributorRef: string | null;
+  /** كيف أُخذ الموقع. لا يُخترع: يُترك فارغًا إن لم يُعرف. */
+  readonly coordinateType?: string | null;
 }
 
 export interface ValidatedSubmission extends Omit<WellSubmissionDraft, 'outcome'> {
@@ -128,6 +139,7 @@ export function validateSubmission(draft: WellSubmissionDraft): ValidationResult
       drilledOn: draft.drilledOn,
       note: draft.note.trim(),
       contributorRef: draft.contributorRef,
+      coordinateType: draft.coordinateType ?? null,
     },
   };
 }

@@ -94,6 +94,20 @@ export function SettingsScreen() {
       </div>
 
       <div className="card settings__block">
+        <h2 className="card__title">جمع السجلات في الميدان</h2>
+        <p className="settings__hint">
+          ورقة واحدة فيها الحقول نفسها التي يستوردها التطبيق، وترتيبها ووحداتها، وما يُكتب عند
+          الجهل بالقيمة. تُطبع على صفحة واحدة، وتُفتح على الهاتف بلا شبكة.
+        </p>
+        <a className="button" href={`${import.meta.env.BASE_URL}templates/field-sheet-ar.pdf`} target="_blank" rel="noreferrer">
+          ورقة الميدان (PDF)
+        </a>{' '}
+        <a className="button" href={`${import.meta.env.BASE_URL}templates/nabaa-field-sheet-example.csv`} download>
+          مثال ملف CSV
+        </a>
+      </div>
+
+      <div className="card settings__block">
         <h2 className="card__title">{ar.honesty.title}</h2>
         <ul className="plain-list">
           {honesty.map((item) => (

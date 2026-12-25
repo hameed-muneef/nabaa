@@ -40,7 +40,7 @@ export default defineConfig({
       workbox: {
         // ما يجب أن يعمل بلا شبكة: هيكل التطبيق، وحزمة المنطقة، وطبقاتها المتجهة والصورية.
         // صور القمر الصناعي والخرائط الأساسية ليست هنا: تأتي من الشبكة وتُحفظ بالتراكم أدناه.
-        globPatterns: ['**/*.{js,css,html,svg,woff,woff2}', 'packages/*.nabaa.json', 'layers/*'],
+        globPatterns: ['**/*.{js,css,html,svg,woff,woff2}', 'packages/*.nabaa.json', 'layers/*', 'templates/*'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallbackDenylist: [/\/api\//],
         runtimeCaching: [

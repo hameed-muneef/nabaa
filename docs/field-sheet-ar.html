@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ورقة تسجيل بئر — نبع</title>
+<style>
+  @page { size: A4; margin: 7mm 8mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Tajawal", "Noto Naskh Arabic", "DejaVu Sans", sans-serif; color: #1b1b1b; margin: 0; font-size: 8.7pt; line-height: 1.36; }
+  h1 { font-size: 14pt; margin: 0 0 1.4mm; }
+  .sub { font-size: 8.8pt; color: #444; margin: 0 0 2mm; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 0.5pt solid #999; padding: 0.95mm 1.5mm; vertical-align: top; }
+  th { background: #eef1ee; font-size: 8.6pt; text-align: right; }
+  td.field { font-weight: 700; }
+  .unit { font-weight: 400; color: #555; font-size: 8.2pt; }
+  td.blank { width: 26mm; background: #fbfbf8; }
+  .cols { display: flex; gap: 3mm; margin-top: 2mm; }
+  .box { border: 0.5pt solid #999; padding: 1.4mm 2mm; flex: 1; }
+  .box h2 { font-size: 9.8pt; margin: 0 0 1mm; }
+  .box ul { margin: 0; padding-inline-start: 4.5mm; }
+  .box li { margin-bottom: 0.8mm; }
+  .why { background: #f3f5f2; }
+  code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.4pt; direction: ltr; unicode-bidi: embed; }
+  .foot { margin-top: 2mm; font-size: 8pt; color: #555; }
+</style>
+</head>
+<body>
+  <h1>ورقة تسجيل بئر في الميدان — نبع</h1>
+  <p class="sub">الأعمدة أدناه هي نفسها أعمدة الملف الذي يستورده التطبيق، بالترتيب نفسه وبالوحدات نفسها. ما تكتبه هنا يدخل التطبيق بلا ترجمة. اطبع نسخة لكل بئر، أو املأها على الهاتف في ملف CSV.</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:30mm">الحقل والوحدة</th>
+        <th>ما يُكتب</th>
+        <th style="width:44mm">إن كان مجهولًا</th>
+        <th class="blank">اكتب هنا</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td class="field">خط العرض<br><code>lat</code><br><span class="unit">درجة عشرية</span></td><td>ست منازل عشرية، مثل <code>15.780210</code></td><td>لا يُقبل السجل بلا موقع. اقرأه من Google Earth واكتب في نوع الإحداثيات «قراءة من خريطة».</td><td class="blank"></td>
+      <tr><td class="field">خط الطول<br><code>lon</code><br><span class="unit">درجة عشرية</span></td><td>ست منازل عشرية، مثل <code>43.951730</code></td><td>كما في خط العرض: بلا موقع لا سجل.</td><td class="blank"></td>
+      <tr><td class="field">نوع الإحداثيات<br><code>coordinate_type</code></td><td><code>measured_gps</code> قياس GPS &nbsp;|&nbsp; <code>read_from_map</code> قراءة من خريطة &nbsp;|&nbsp; <code>reported_text</code> وصف نصي</td><td>اتركه فارغًا؛ يُسجَّل «غير معروف». لا تكتب «GPS» إن لم يكن قياسًا.</td><td class="blank"></td>
+      <tr><td class="field">حالة البئر<br><code>status</code></td><td><code>success</code> منتجة &nbsp;|&nbsp; <code>weak</code> ضعيفة &nbsp;|&nbsp; <code>dry</code> جافة &nbsp;|&nbsp; <code>dried_later</code> جفت لاحقًا &nbsp;|&nbsp; <code>salty</code> مالحة</td><td>لا فراغ هنا: بلا حالة لا يُقبل السجل. إن لم تعرف فاكتب ما رأيته واذكره في الملاحظة.</td><td class="blank"></td>
+      <tr><td class="field">العمق الكلي<br><code>depth_m</code><br><span class="unit">متر</span></td><td>رقم واحد، بلا وحدة. إن قال المبلّغ «حوالي ٣٠٠» اكتب <code>300</code> واذكر التقريب في الملاحظة.</td><td>اتركه فارغًا. لا تُقدّر رقمًا.</td><td class="blank"></td>
+      <tr><td class="field">المنسوب الساكن<br><code>water_level_m</code><br><span class="unit">متر</span></td><td>عمق الماء تحت سطح الأرض. لا يكون أعمق من العمق الكلي.</td><td>اتركه فارغًا. والبئر الجافة لا منسوب لها أصلًا.</td><td class="blank"></td>
+      <tr><td class="field">تاريخ قياس المنسوب<br><code>water_level_date</code><br><span class="unit">سنة أو سنة-شهر</span></td><td><code>2024</code> أو <code>2024-03</code>. إلزامي مع أي منسوب.</td><td>إن كتبت منسوبًا فالتاريخ مطلوب. إن لم تعرف التاريخ فلا تكتب منسوبًا.</td><td class="blank"></td>
+      <tr><td class="field">الإنتاجية<br><code>yield_lps</code><br><span class="unit">لتر/ثانية</span></td><td>من ٠ إلى ٢٠٠. الصفر قيمة صحيحة (بئر بلا إنتاج).</td><td>اتركها فارغة؛ لا تكتب صفرًا بدلًا من المجهول.</td><td class="blank"></td>
+      <tr><td class="field">الصخور<br><code>rock_type</code></td><td>حجر جيري (مجموعة عمران) &nbsp;|&nbsp; بازلت &nbsp;|&nbsp; توف بركاني &nbsp;|&nbsp; رواسب وادية (غرين ورمل) &nbsp;|&nbsp; صخور رسوبية مختلطة &nbsp;|&nbsp; جرانيت أو صخور متحولة &nbsp;|&nbsp; غير معروف</td><td>اكتب «غير معروف» صراحة.</td><td class="blank"></td>
+      <tr><td class="field">سنة الحفر<br><code>drilled_on</code><br><span class="unit">سنة أو سنة-شهر-يوم</span></td><td><code>2022</code> أو <code>2022-05</code>. سنة تقريبية تُكتب كما قيلت.</td><td>اتركها فارغة.</td><td class="blank"></td>
+      <tr><td class="field">مصدر المعلومة<br><code>information_source</code></td><td><code>owner</code> صاحب البئر &nbsp;|&nbsp; <code>driller</code> الحفّار &nbsp;|&nbsp; <code>engineer</code> مهندس مياه &nbsp;|&nbsp; <code>field_visit</code> زيارة ميدانية &nbsp;|&nbsp; <code>document</code> مستند أو تقرير &nbsp;|&nbsp; <code>other</code> مصدر آخر &nbsp;|&nbsp; <code>unknown</code> غير معروف</td><td>اكتب <code>unknown</code>. من قال الرقم جزء من الرقم.</td><td class="blank"></td>
+      <tr><td class="field">دقة الموقع<br><code>accuracy_m</code><br><span class="unit">متر</span></td><td>تُملأ تلقائيًا عند أخذ الموقع من الهاتف. يدويًا: نصف قطر الخطأ التقريبي.</td><td>اتركها فارغة.</td><td class="blank"></td>
+      <tr><td class="field">ملاحظة<br><code>note</code><br><span class="unit">نص حر</span></td><td>ما يفسّر الأرقام: «حوالي»، «قال المبلّغ»، «المنسوب قيس صيفًا».</td><td>اتركها فارغة.</td><td class="blank"></td>
+      <tr><td class="field">الملوحة<br><code>salinity_ec</code></td><td>عمود موجود في الملف ولا يقرأه التطبيق بعد.</td><td>اتركه فارغًا دائمًا حتى يُربط.</td><td class="blank"></td>
+    </tbody>
+  </table>
+
+  <div class="cols">
+    <div class="box why">
+      <h2>أين يُحفر البئر القادم</h2>
+      <ul>
+        <li>لا تُجمّع الآبار في وادٍ واحد. البئر الجديد يُختار في وحدة صخرية أخرى أو في شريط مطري آخر داخل المنطقة نفسها.</li>
+        <li>استهدف الوحدات والشرائط التي لا سجل فيها بعد: الخريطة تُظهر أين ينقص الدليل، لا أين يكثر الماء.</li>
+        <li>سجل واحد لكل وحدة أو شريط أفضل من ستة سجلات في بقعة واحدة.</li>
+        <li>السبب في سطر: <strong>الآبار المتجاورة تأخذ القيم نفسها في كل طبقة إقليمية، فتزيد الصفوف ولا تزيد المعلومة.</strong></li>
+      </ul>
+    </div>
+    <div class="box">
+      <h2>قبل أن تسلّم الورقة</h2>
+      <ul>
+        <li>الموقع: إما قياس من الهاتف، وإما قراءة من خريطة مذكورة كذلك. لا يُسمّى أحدهما بالآخر.</li>
+        <li>كل رقم مجهول يُترك فارغًا أو يُكتب «غير معروف»؛ لا يُخترع ولا يُملأ بالصفر.</li>
+        <li>«حوالي» تُكتب في الملاحظة، لا في خانة الرقم.</li>
+        <li>الملف المرفق بهذه الورقة: <code>nabaa-field-sheet-example.csv</code> — مثال مملوء يُقرأ كما هو.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="foot">نبع — فرز أولي، لا يعد بماء. السجل الميداني يُراجع بشريًا قبل أن يدخل الحساب، ولا يغيّر السطح قبل ذلك.</p>
+</body>
+</html>
