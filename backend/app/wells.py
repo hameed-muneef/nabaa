@@ -34,6 +34,8 @@ class Contribution:
     depth_m: float | None = None
     static_level_m: float | None = None
     yield_lps: float | None = None
+    salinity_tds_ec: float | None = None
+    salinity_note: str | None = None
     drilled_on: str | None = None
     host_lithology: str | None = None
     coordinate_type: str = "unknown"
@@ -78,6 +80,8 @@ class FileStore:
             depth_m=payload.get("depth_m"),
             static_level_m=payload.get("static_level_m"),
             yield_lps=payload.get("yield_lps"),
+            salinity_tds_ec=payload.get("salinity_tds_ec"),
+            salinity_note=payload.get("salinity_note"),
             drilled_on=payload.get("drilled_on"),
             host_lithology=payload.get("host_lithology"),
             coordinate_type=payload.get("coordinate_type", "unknown"),
@@ -125,6 +129,8 @@ class FileStore:
                 "depth_m": target.get("depth_m"),
                 "static_level_m": target.get("static_level_m"),
                 "yield_lps": target.get("yield_lps"),
+                "salinity_tds_ec": target.get("salinity_tds_ec"),
+                "salinity_note": target.get("salinity_note"),
                 "host_lithology": target.get("host_lithology"),
                 "coordinate_type": target.get("coordinate_type"),
                 "elevation_m": target.get("elevation_m"),

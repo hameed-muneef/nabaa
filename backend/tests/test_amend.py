@@ -69,3 +69,19 @@ def test_amend_cannot_change_outcome_or_location(client):
     assert stored["claimed_outcome"] == "dry"
     assert stored["lat"] == 15.924361
     assert stored["status"] == "pending"
+
+
+def test_salinity_note_without_a_number(client):
+    """ملوحة موجودة والقيمة غير معروفة: نص فقط، والقيمة تبقى null."""
+    contribution_id = _create(client)
+    response = client.patch(
+        f"/api/v1/admin/wells/{contribution_id}",
+        headers={"X-Admin-Token": "admin-token"},
+        json={"reviewer": "main",
+              "salinity_note": "ملوحة موجودة، القيمة غير معروفة",
+              "salinity_tds_ec": None},
+    )
+    assert response.status_code == 200
+    row = response.json()
+    assert row["salinity_note"] == "ملوحة موجودة، القيمة غير معروفة"
+    assert row["salinity_tds_ec"] is None

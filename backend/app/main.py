@@ -104,6 +104,8 @@ class ContributionIn(BaseModel):
     depth_m: float | None = None
     static_level_m: float | None = None
     yield_lps: float | None = None
+    salinity_tds_ec: float | None = None
+    salinity_note: str | None = None
     drilled_on: str | None = None
     host_lithology: str | None = None
     coordinate_type: str = "unknown"
@@ -170,6 +172,8 @@ class AmendIn(BaseModel):
     reviewer: str
     depth_m: float | None = None
     static_level_m: float | None = None
+    salinity_tds_ec: float | None = None
+    salinity_note: str | None = None
     drilled_on: str | None = None
     elevation_m: float | None = None
     notes: str | None = None      # ملاحظة السجل نفسه
@@ -207,6 +211,8 @@ def amend_well(
         "depth_m": updated.depth_m,
         "drilled_on": updated.drilled_on,
         "static_level_m": updated.static_level_m,
+        "salinity_tds_ec": updated.salinity_tds_ec,
+        "salinity_note": updated.salinity_note,
         "elevation_m": updated.elevation_m,
         "notes": updated.notes,
         "reviewer": updated.reviewer,
