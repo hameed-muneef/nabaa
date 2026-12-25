@@ -16,6 +16,20 @@ export const SYSTEM_LABELS: Record<SystemId, string> = {
 
 export type LayerKind = 'potential' | 'factor' | 'mask';
 
+/** أساس الطبقة: مقيسة، أو مرسومة من خريطة، أو مشتقة، أو مؤشر غير مباشر (proxy). */
+export type LayerBasis = 'measured' | 'mapped' | 'derived' | 'proxy';
+
+export interface ValidationSummary {
+  readonly label: string;
+  readonly ranAt: string;
+  readonly pairs: number;
+  readonly concordance: number;
+  readonly ci95: readonly [number, number];
+  readonly conclusive: boolean;
+  readonly minPairsForClaim: number;
+  readonly measuredAgainstChecksum: string;
+}
+
 export interface LayerMeta {
   /** معرّف ثابت: potential, geology, fault-density, ... */
   readonly key: string;
@@ -27,6 +41,8 @@ export interface LayerMeta {
   readonly sourceDate: string;
   /** الفجوة المعروفة في هذه الطبقة، إن وُجدت. */
   readonly gaps?: string;
+  /** أساس الطبقة: مقيسة أو مرسومة أو مشتقة أو مؤشر غير مباشر. */
+  readonly basis?: LayerBasis;
   /** قيم الصفوف بالتتابع: row-major، الطول = width * height. */
   readonly values: readonly number[];
 }
@@ -166,6 +182,7 @@ export interface PackagePayload {
   readonly calibration: Calibration;
   /** سياق مسح USGS القديم؛ للعرض والتفسير فقط. */
   readonly calibrationContext?: CalibrationContext;
+  readonly validation?: ValidationSummary;
   readonly subsidence: SubsidenceMeta;
   readonly permitNotice: PermitNotice;
   /** true تعني أن هذا ملف تجريبي للاختبار، ويجب ألا يُعرض كبيانات حقيقية. */

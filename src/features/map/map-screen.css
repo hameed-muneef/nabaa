@@ -211,3 +211,63 @@
   margin: 0;
   padding: 0;
 }
+
+.evidence__toggle {
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border, #d6d2c8);
+  border-radius: 10px;
+  background: var(--surface, #faf8f3);
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent, #1f618d);
+  cursor: pointer;
+}
+
+.evidence {
+  margin-top: 0.7rem;
+  padding: 0.9rem;
+  border: 1px solid var(--border, #d6d2c8);
+  border-radius: 12px;
+  background: #fffdf8;
+}
+
+.evidence__intro {
+  margin: 0 0 0.8rem;
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+
+.evidence__heading {
+  margin: 0.9rem 0 0.25rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--accent, #1f618d);
+}
+
+.evidence__line {
+  margin: 0.15rem 0;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.evidence__muted {
+  color: var(--muted, #5b5b5b);
+}
+
+.evidence__warn {
+  color: #a04000;
+}
+
+.evidence__list {
+  margin: 0.2rem 0;
+  padding-inline-start: 1.1rem;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+/* الأرقام والتواريخ تُعزل LTR ولا تُكسر بين سطرين، وإلا انقلب ترتيبها في سياق عربي. */
+.evidence__line [dir='ltr'] {
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}

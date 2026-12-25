@@ -6,6 +6,7 @@
 import { sha256Hex } from './sha256';
 import {
   PACKAGE_SCHEMA_VERSION,
+  type LayerBasis,
   type LayerMeta,
   type PackagePayload,
   type RegionPackage,
@@ -95,6 +96,7 @@ function validateLayers(
       source: typeof source === 'string' ? source : '',
       sourceDate: typeof sourceDate === 'string' ? sourceDate : '',
       ...(typeof entry.gaps === 'string' ? { gaps: entry.gaps } : {}),
+      ...(typeof entry.basis === 'string' ? { basis: entry.basis as LayerBasis } : {}),
       values,
     });
   }

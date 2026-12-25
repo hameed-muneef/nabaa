@@ -143,6 +143,7 @@ export function MapScreen() {
     reference: false,
   });
   const [point, setPoint] = useState<GeoPoint | null>(null);
+  const [showEvidence, setShowEvidence] = useState(false);
   const [latText, setLatText] = useState('');
   const [lonText, setLonText] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -171,6 +172,16 @@ export function MapScreen() {
     ? potentialClassBreaks(pkg).map((value) => String(Math.round(value))).join(' · ')
     : '';
   // نطاق العمل يُقرأ من المصدر الواحد (COVERAGE) لا من نص مكتوب، فلا يتخلّف عن القرار.
+  const validation = pkg?.payload.validation;
+  const approvedWells = wells.filter((well) => well.status !== 'pending').length;
+  const basisGroups = pkg
+    ? (['measured', 'mapped', 'derived', 'proxy'] as const)
+        .map((basis) => ({
+          basis,
+          labels: pkg.payload.layers.filter((layer) => layer.basis === basis).map((layer) => layer.labelAr),
+        }))
+        .filter((entry) => entry.labels.length > 0)
+    : [];
   const coverageScale = `\u2066${COVERAGE.south}–${COVERAGE.north}\u2069 شمالًا، \u2066${COVERAGE.west}–${COVERAGE.east}\u2069 شرقًا`;
 
   const surfaces = useMemo(() => {
@@ -635,6 +646,68 @@ export function MapScreen() {
 
       <p className="map__note">{MAP_COPY.surfaceNote(cellM)}</p>
       <p className="map__note">{MAP_COPY.offlineNote}</p>
+
+      <div className="card">
+        <button
+          type="button"
+          className="evidence__toggle"
+          aria-expanded={showEvidence}
+          onClick={() => setShowEvidence((open) => !open)}
+        >
+          {showEvidence ? MAP_COPY.evidence.close : MAP_COPY.evidence.open}
+        </button>
+        {showEvidence && pkg ? (
+          <section className="evidence" aria-label={MAP_COPY.evidence.title}>
+            <p className="evidence__intro">{MAP_COPY.evidence.intro}</p>
+
+            <h3 className="evidence__heading">{MAP_COPY.evidence.wellsHeading}</h3>
+            <p className="evidence__line">
+              {wells.length === 0
+                ? MAP_COPY.evidence.noWells
+                : `يُفحص السطح مقابل ${wells.length} سجلًا ميدانيًا، منها ${approvedWells} معتمدًا.`}
+            </p>
+
+            <h3 className="evidence__heading">{MAP_COPY.evidence.validationHeading}</h3>
+            {validation ? (
+              <>
+                <p className="evidence__line">
+                  {validation.conclusive
+                    ? `قرائن الأزواج ${validation.concordance.toFixed(3)} على ${validation.pairs} زوجًا، وفترة الثقة ${validation.ci95[0].toFixed(2)}–${validation.ci95[1].toFixed(2)}.`
+                    : `غير حاسمة: ${validation.pairs} زوجًا، والحد المطلوب ${validation.minPairsForClaim}. لا نعلن دقة.`}
+                </p>
+                <p className="evidence__line evidence__muted">
+                  {MAP_COPY.evidence.measuredAgainst}{' '}
+                  <span dir="ltr">{validation.measuredAgainstChecksum.slice(0, 8)}</span>،{' '}
+                  <span dir="ltr">{validation.ranAt.slice(0, 10)}</span>
+                </p>
+              </>
+            ) : (
+              <p className="evidence__line">{MAP_COPY.evidence.noWells}</p>
+            )}
+
+            <h3 className="evidence__heading">{MAP_COPY.evidence.layersHeading}</h3>
+            <ul className="evidence__list">
+              {basisGroups.map((entry) => (
+                <li key={entry.basis}>
+                  <strong>{MAP_COPY.evidence.basis[entry.basis]}:</strong> {entry.labels.join('، ')}
+                </li>
+              ))}
+            </ul>
+            <p className="evidence__line evidence__muted">{MAP_COPY.evidence.basisNote}</p>
+
+            <h3 className="evidence__heading">{MAP_COPY.evidence.extentHeading}</h3>
+            <p className="evidence__line">
+              <span dir="ltr">
+                {pkg.payload.bbox.west.toFixed(4)}–{pkg.payload.bbox.east.toFixed(4)} E،{' '}
+                {pkg.payload.bbox.south.toFixed(4)}–{pkg.payload.bbox.north.toFixed(4)} N
+              </span>
+              {' — '}
+              {MAP_COPY.evidence.built}{' '}
+              <span dir="ltr">{pkg.payload.builtAt.slice(0, 10)}</span>
+            </p>
+          </section>
+        ) : null}
+      </div>
 
       <div className="card layers">
         <h2 className="card__title">{MAP_COPY.layers}</h2>
