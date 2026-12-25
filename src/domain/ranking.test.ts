@@ -31,10 +31,13 @@ describe('assess', () => {
     if (result.kind === 'refused') expect(result.code).toBe('outside');
   });
 
-  it('refuses when there is no well record and no calibration', () => {
+  it('ranks without a well record, at low confidence, and warns about VES', () => {
     const result = assess(POINT_CENTER, pkgWith());
-    expect(result.kind).toBe('refused');
-    if (result.kind === 'refused') expect(result.code).toBe('no-baseline');
+    expect(result.kind).toBe('ranked');
+    if (result.kind !== 'ranked') return;
+    expect(result.candidates.length).toBeGreaterThan(0);
+    expect(result.confidence).toBe('low');
+    expect(result.gaps.join(' ')).toContain('VES');
   });
 
   it('refuses when the geological layer is missing', () => {

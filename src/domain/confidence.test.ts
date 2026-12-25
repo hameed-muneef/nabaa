@@ -14,13 +14,17 @@ describe('evaluateSite', () => {
     expect(result.kind).toBe('refused');
   });
 
-  it('refuses to score when there is no well record and the model is uncalibrated', () => {
+  it('scores without a well record, stays at low confidence, and warns that VES is required', () => {
     const result = evaluateSite({
       layers: { ...present, wells: 'missing' },
       calibrated: false,
       rawScore: 72,
     });
-    expect(result.kind).toBe('refused');
+    expect(result.kind).toBe('scored');
+    if (result.kind !== 'scored') return;
+    expect(result.confidence).toBe('low');
+    expect(result.reasons.join(' ')).toContain('VES');
+    expect(result.reasons.join(' ')).toContain('لا سجل آبار');
   });
 
   it('refuses to score when the priority grid is not shipped', () => {

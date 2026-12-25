@@ -81,6 +81,7 @@ function baseGaps(pkg: RegionPackage): string[] {
   }
   if (!pkg.payload.calibration.calibrated) {
     gaps.push('أوزان النموذج غير معايرة على آبار معروفة النتيجة، فالثقة لا تتجاوز «منخفضة».');
+    gaps.push('هذه نتيجة فرز إقليمي غير معاير، ويجب فحص VES ميداني قبل أي حفر.');
   }
   if (pkg.payload.wellBaseline.count === 0) {
     gaps.push('لا سجل آبار معروف النتيجة داخل هذه المنطقة.');

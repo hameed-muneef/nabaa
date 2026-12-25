@@ -4,18 +4,27 @@ import { fetchPackage, type LoadResult } from './package-loader';
 import type { RegionPackage } from './package-format';
 
 export const DEMO_PACKAGE_URL = '/packages/ye-demo-01.nabaa.json';
-/** حزمة حقيقية مبنية من SRTM بخط الإنتاج في pipeline/ — تضاريس فقط. */
+/** حزمة حقيقية مبنية من SRTM وGLiM بخط الإنتاج في pipeline/. */
 export const REAL_PACKAGE_URL = '/packages/ye-highlands-01.nabaa.json';
 
+/** حزمة حوض عمران التجريبي: SRTM وSentinel-2 وSentinel-1 وCHIRPS وGLiM. */
+export const AMRAN_PACKAGE_URL = '/packages/amran_khamir_kharif_banisuraim.nabaa.json';
+
+const PACKAGES: Record<string, string> = {
+  demo: DEMO_PACKAGE_URL,
+  real: REAL_PACKAGE_URL,
+  amran: AMRAN_PACKAGE_URL,
+};
+
 /**
- * مفتاح التبديل: ?package=real أو VITE_PACKAGE=real يفتح الحزمة الحقيقية،
- * وأي شيء آخر يبقي الحزمة التجريبية. الافتراضي تجريبي، فلا تُعرض بيانات حقيقية بالخطأ.
+ * مفتاح التبديل: ?package=amran أو ?package=real أو VITE_PACKAGE يفتح حزمة حقيقية،
+ * وأي شيء آخر (أو لا شيء) يبقي الحزمة التجريبية، فلا تُعرض بيانات حقيقية بالخطأ.
  */
 export function packageUrl(): string {
   const fromQuery =
     typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('package');
-  const fromEnv = import.meta.env.VITE_PACKAGE as string | undefined;
-  return fromQuery === 'real' || fromEnv === 'real' ? REAL_PACKAGE_URL : DEMO_PACKAGE_URL;
+  const key = fromQuery ?? (import.meta.env.VITE_PACKAGE as string | undefined) ?? 'demo';
+  return PACKAGES[key] ?? DEMO_PACKAGE_URL;
 }
 
 export type PackageState =

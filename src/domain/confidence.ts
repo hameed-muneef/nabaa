@@ -52,14 +52,6 @@ export function evaluateSite(input: EvaluationInput): SiteEvaluation {
     };
   }
 
-  if (layers.wells === 'missing' && !calibrated) {
-    return {
-      kind: 'refused',
-      reason:
-        'لا سجل آبار معروف النتيجة داخل هذا النظام، فلا يمكن معايرة أوزان النموذج ولا إعطاء درجة.',
-    };
-  }
-
   if (layers.grid === 'missing' || rawScore === undefined) {
     return { kind: 'refused', reason: 'شبكة الأولوية غير مشحونة لهذه المنطقة بعد.' };
   }
@@ -71,7 +63,12 @@ export function evaluateSite(input: EvaluationInput): SiteEvaluation {
   ];
 
   if (layers.wells === 'missing') {
-    reasons.push('لا سجل آبار متاح؛ الحساب قائم على الطبقة الجيولوجية والشبكة فقط.');
+    reasons.push('لا سجل آبار متاح؛ الحساب قائم على الطبقة الجيولوجية والتضاريس فقط.');
+  }
+
+  if (!calibrated) {
+    // القاعدة التي وضعها صاحب المشروع: الدرجة فرز إقليمي، لا تصريح بالحفر.
+    reasons.push('فرز إقليمي غير معاير: يحتاج تحققًا ميدانيًا (VES) قبل أي قرار حفر.');
   }
 
   return {
