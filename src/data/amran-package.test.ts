@@ -37,14 +37,18 @@ describe('Amran pilot package', () => {
     expect(parsed.pkg.payload.wellBaseline.count).toBe(0);
   });
 
-  it('refuses north of the declared window even though the package covers it', () => {
+  it('refuses north of the package edge and ranks at Khamir inside it', () => {
     if (!parsed.ok) throw new Error(parsed.errors.join('; '));
-    // 16.05 شمال النطاق المعلن (حتى 16.00) وداخل الحزمة (حتى 16.15).
-    const result = assess({ lat: 16.05, lon: 44.0 }, parsed.pkg, { radiusM: 1500, topN: 5 });
-    expect(result.kind).toBe('refused');
-    if (result.kind !== 'refused') return;
-    expect(result.code).toBe('outside');
-    expect(result.reason).toContain('نطاق العمل المعلن');
+    // 16.05 شمال حافة البيانات (15.998689) وخارج الحزمة كلها.
+    const north = assess({ lat: 16.05, lon: 44.0 }, parsed.pkg, { radiusM: 1500, topN: 5 });
+    expect(north.kind).toBe('refused');
+    if (north.kind === 'refused') {
+      expect(north.code).toBe('outside');
+      expect(north.reason).toContain('تغطية');
+    }
+    // خمير (15.9879) داخل النطاق بعد القرار، فتُحسب له درجة.
+    const khamir = assess(KHAMIR, parsed.pkg, { radiusM: 1500, topN: 5 });
+    expect(khamir.kind).toBe('ranked');
   });
 
   it('ranks at Kharif even with no well record', () => {

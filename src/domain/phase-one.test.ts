@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { COVERAGE, RAIDA, bearingDegrees, inRaidaDataGap, insideCoverage } from './coverage';
+import { COVERAGE, DECLARED_EXTENT, RAIDA, bearingDegrees, inRaidaDataGap, insideCoverage } from './coverage';
 import { parseWellsCsv, wellsToCsv } from './wells-csv';
 import { wellsConfidenceFor, type ApprovedWell } from './approved-wells';
 
@@ -9,6 +9,8 @@ describe('نطاق العمل المعلن', () => {
     expect(insideCoverage({ lat: 15.8, lon: 44.0 })).toBe(true);
     // خمير (15.9879) داخل النطاق بعد رفع الحد الشمالي إلى 16.00.
     expect(insideCoverage({ lat: 15.9879, lon: 43.9536 })).toBe(true);
+    // 15.999 داخل الحد المعلن وخارج حواف البيانات: يُرفض، لأن الحكم يحتاج خلية.
+    expect(insideCoverage({ lat: 15.999, lon: 44.0 })).toBe(false);
     // شمال 16.00 داخل الحزمة لكن خارج النطاق المعلن.
     expect(insideCoverage({ lat: 16.05, lon: 44.0 })).toBe(false);
     expect(insideCoverage({ lat: 15.4, lon: 44.0 })).toBe(false);
@@ -17,11 +19,16 @@ describe('نطاق العمل المعلن', () => {
     expect(insideCoverage({ lat: 15.8, lon: 44.12 })).toBe(false);
   });
 
-  it('حدود النطاق مطابقة للقرار: 15.65–16.00 شمالًا و43.75–44.10 شرقًا', () => {
+  it('حدود البيانات حواف خلايا كاملة داخل الحد المعلن 15.65–16.00 / 43.75–44.10', () => {
     expect(COVERAGE.south).toBeCloseTo(15.65, 6);
-    expect(COVERAGE.north).toBeCloseTo(16, 6);
-    expect(COVERAGE.west).toBeCloseTo(43.75, 6);
+    expect(COVERAGE.west).toBeCloseTo(43.75093633, 8);
     expect(COVERAGE.east).toBeCloseTo(44.1, 6);
+    expect(COVERAGE.north).toBeCloseTo(15.998689139, 8);
+    // البيانات داخل الحد المعلن، ولا تتجاوزه.
+    expect(COVERAGE.west).toBeGreaterThan(DECLARED_EXTENT.west);
+    expect(COVERAGE.north).toBeLessThan(DECLARED_EXTENT.north);
+    expect(COVERAGE.east).toBeLessThanOrEqual(DECLARED_EXTENT.east);
+    expect(COVERAGE.south).toBeGreaterThanOrEqual(DECLARED_EXTENT.south);
   });
 });
 
