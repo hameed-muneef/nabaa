@@ -3,9 +3,9 @@
   "region_name_ar": "حوض عمران: خمر، خارف، بني صريم",
   "schema_version": 1,
   "package_version": "2026-12-25-pilot",
-  "built_at": "2026-12-25T02:52:27Z",
-  "checksum": "11e325178c3bb83627462def459dd3f602bcbc0fbe52d2341fd224aa0d6f66ef",
-  "bytes": 2292159,
+  "built_at": "2026-12-25T04:04:14Z",
+  "checksum": "5ca651b9b662b592a6a0fa6fcbec5c80f08986e1038c9dbb1be9aa9841ba45be",
+  "bytes": 2471190,
   "bbox": {
     "west": 43.7,
     "south": 15.65,
@@ -139,6 +139,17 @@
       "empty_cells_filled": 0
     },
     {
+      "key": "subsidence",
+      "label_ar": "لا تحفر: هبوط أرضي مقيس بـInSAR",
+      "kind": "mask",
+      "source": "Sentinel-1 InSAR، path 6 frame 539 هابط، 88 زوجًا من 89 تاريخًا 2024-01-23 إلى 2026-12-09، معالجة ASF HyP3 (INSAR_ISCE_MULTI_BURST، ISCE2 2.6.5)، تجميع 640 م",
+      "data_freshness_date": "2026-12-09",
+      "resolution_m": "640 م مصدر، 167 م خلية",
+      "gaps": "الإشارة: موجب = بعيدًا عن القمر = هبوط، وسالب = اقتراب، ولم تُقلب. خط نظر واحد (هابط فقط)، فالسرعة تخلط الرأسية بالأفقية؛ التحويل إلى رأسية (÷cos 32.4°) إرشادي. أُزيل ميل مستوٍ لكل زوج، فالهبوط الإقليمي الواسع مستبعد بالبناء، وما يبقى حركة محلية بمقياس المستوطنة. السيغما تفترض ضوضاء بيضاء، والأرقام تُقرأ «نحو 4 مم/سنة» لا بمنازل عشرية. الخلايا التي تغطيتها < 0.95 لا تُقرأ أصلًا، ولا تصنع منطقة حمراء.",
+      "normalised": null,
+      "empty_cells_filled": 0
+    },
+    {
       "key": "terrain-hazard",
       "label_ar": "لا تحفر: انحدار شديد",
       "kind": "mask",
@@ -155,6 +166,70 @@
     "gem_active_faults_in_window": 0,
     "source": "خطوط مستخرجة آليًا من SRTM (Canny + Hough احتمالي، تصفية بطول ≥ 2 كم)، مدمجة مع GEM Global Active Faults (CC BY-SA)",
     "caveat": "«فوالق محتملة وخطوط هيكلية»، لا فوالق مرسومة: قد تكون حدود وحدات صخرية أو خطوط تصريف. GEM النشطة لا تحوي أي فالق داخل هذه النافذة، فكل ما هنا مستخرج من التضاريس."
+  },
+  "insar": {
+    "source": "Sentinel-1 InSAR، path 6 frame 539 هابط، 88 زوجًا من 89 تاريخًا 2024-01-23 إلى 2026-12-09، معالجة ASF HyP3 (INSAR_ISCE_MULTI_BURST، ISCE2 2.6.5)، تجميع 640 م",
+    "period": "2024-01-23 إلى 2026-12-09",
+    "pairs": 88,
+    "geometry": "path 6، frame 539، هابط، burst 006_011721_IW1 و006_011720_IW1",
+    "grid": "EPSG:32638، 640 م، 163×91",
+    "sign": "موجب = بعيدًا عن القمر = هبوط",
+    "rule": {
+      "min_coverage": 0.95,
+      "sigma_multiple": 3.0,
+      "warning_rate_mm_yr": 4.0,
+      "severe_rate_mm_yr": 8.0,
+      "neighbour_rule": "6 من 8 للتحذير، 7 من 8 للحجب"
+    },
+    "stats": {
+      "cores": {
+        "Kharif": {
+          "los_rate_mm_yr": 3.99,
+          "sigma_mm_yr": 0.54,
+          "sigma_multiple": 7.3,
+          "vertical_indicative_mm_yr": 4.72,
+          "flagged_cells": 9,
+          "max_severity": 1
+        },
+        "Khamir": {
+          "los_rate_mm_yr": 2.81,
+          "sigma_mm_yr": 2.34,
+          "sigma_multiple": 1.2,
+          "vertical_indicative_mm_yr": 3.32,
+          "flagged_cells": 0,
+          "max_severity": 0
+        },
+        "Bani Suraim": {
+          "los_rate_mm_yr": 1.84,
+          "sigma_mm_yr": 1.96,
+          "sigma_multiple": 0.9,
+          "vertical_indicative_mm_yr": 2.18,
+          "flagged_cells": 0,
+          "max_severity": 0
+        }
+      },
+      "cells_severe": 64,
+      "cells_warning": 324,
+      "cells_total": 14833,
+      "coverage_median": 1.0,
+      "valid_rate_cells": 7674
+    },
+    "statements": {
+      "Kharif": "سرعة هبوط على خط النظر +4.0 ± 0.5 مم/سنة (8.6 سيغما)، 2024-01-23 إلى 2026-12-09، هابط؛ رأسية إرشادية ~4.8 مم/سنة.",
+      "Khamir": "لا حركة تُكتشف فوق أرضية الضوضاء، نحو ±3 مم/سنة — ليست سرعة.",
+      "Bani Suraim": "لا حركة تُكتشف فوق أرضية الضوضاء، نحو ±3 مم/سنة — ليست سرعة."
+    },
+    "caveats": [
+      "أُزيل ميل مستوٍ لكل زوج، فالهبوط الإقليمي الواسع مستبعد بالبناء.",
+      "هندسة واحدة هابطة: خط النظر يخلط الرأسية والأفقية.",
+      "السيغما تفترض ضوضاء بيضاء؛ التضخيم للارتباط الزمني يُبقي خريف فوق 2 سيغما.",
+      "بقع ±10 مم/سنة بعيدًا عن النوى غلاف جوي وبقايا فكّ طور، وليست خطرًا."
+    ],
+    "credit": "Contains modified Copernicus Sentinel data 2024-2026, processed by ESA; InSAR products processed by ASF DAAC HyP3.",
+    "manifest_files": [
+      "data/insar/subsidence_manifest.json",
+      "data/insar/subsidence_manifest.md"
+    ]
   },
   "context": {
     "gravity": {

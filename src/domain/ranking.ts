@@ -63,15 +63,20 @@ const DEFAULTS = { radiusM: 1500, topN: 5, minSeparationM: 600 } as const;
 const SEVERE_MASK = 2;
 const MODERATE_MASK = 1;
 
-/** طبقة الحجب تُوجد بنوعها لا بمفتاحها: قد تكون هبوطًا أو خطرًا تضاريسيًا. */
-function maskLayerOf(pkg: RegionPackage) {
-  return pkg.payload.layers.find((layer) => layer.kind === 'mask');
+/**
+ * طبقات الحجب تُوجد بنوعها لا بمفتاحها، وقد تكون أكثر من واحدة (هبوط، انحدار).
+ * الخلية تأخذ أشدّها: لا تُقيَّم خلية حجبها الشديد لأن طبقة أخرى أخفّ.
+ */
+function maskLayersOf(pkg: RegionPackage) {
+  return pkg.payload.layers.filter((layer) => layer.kind === 'mask');
 }
 
 function maskOf(pkg: RegionPackage, cell: CellRef): number {
-  const mask = maskLayerOf(pkg);
-  if (!mask) return 0;
-  return valueAt(mask, pkg.payload.grid, cell);
+  let worst = 0;
+  for (const mask of maskLayersOf(pkg)) {
+    worst = Math.max(worst, valueAt(mask, pkg.payload.grid, cell));
+  }
+  return worst;
 }
 
 function baseGaps(pkg: RegionPackage): string[] {
@@ -134,9 +139,10 @@ export function assess(
 
   const potential = findLayer(pkg, 'potential');
   const geology = findLayer(pkg, 'geology');
-  const mask = maskLayerOf(pkg);
+  const masks = maskLayersOf(pkg);
+  const mask = masks[0];
 
-  if (!potential || !geology || !mask) {
+  if (!potential || !geology || masks.length === 0) {
     return {
       kind: 'refused',
       code: 'no-layer',

@@ -27,6 +27,7 @@ from .gee_layers import (
     slope_image,
 )
 from .geology import GLIM_LEVEL1, load_geojson, rasterize
+from .insar import load_triptych, sample_to_cells, severity_grid, summarise
 from .package import PERMIT_NOTICE, build_package, validate_package, write_package
 from .structure import load_structure, proximity_grid
 
@@ -47,6 +48,18 @@ WEIGHTS = [
     {"key": "relief", "weight": 0.10},
 ]
 
+INSAR_SOURCE = (
+    "Sentinel-1 InSAR، path 6 frame 539 هابط، 88 زوجًا من 89 تاريخًا 2024-01-23 إلى 2026-12-09، "
+    "معالجة ASF HyP3 (INSAR_ISCE_MULTI_BURST، ISCE2 2.6.5)، تجميع 640 م"
+)
+INSAR_PERIOD = "2024-01-23 إلى 2026-12-09"
+INSAR_GAPS = (
+    "الإشارة: موجب = بعيدًا عن القمر = هبوط، وسالب = اقتراب، ولم تُقلب. "
+    "خط نظر واحد (هابط فقط)، فالسرعة تخلط الرأسية بالأفقية؛ التحويل إلى رأسية (÷cos 32.4°) إرشادي. "
+    "أُزيل ميل مستوٍ لكل زوج، فالهبوط الإقليمي الواسع مستبعد بالبناء، وما يبقى حركة محلية بمقياس المستوطنة. "
+    "السيغما تفترض ضوضاء بيضاء، والأرقام تُقرأ «نحو 4 مم/سنة» لا بمنازل عشرية. "
+    "الخلايا التي تغطيتها < 0.95 لا تُقرأ أصلًا، ولا تصنع منطقة حمراء."
+)
 STRUCTURE_SOURCE = (
     "خطوط مستخرجة آليًا من SRTM (Canny + Hough احتمالي، تصفية بطول ≥ 2 كم)، "
     "مدمجة مع GEM Global Active Faults (CC BY-SA)"
@@ -248,6 +261,24 @@ def main() -> int:
         "خطوط من DEM 120 م (طول وسيط ~3 كم)",
         STRUCTURE_GAPS,
     )
+    rate, sigma, coverage = load_triptych(
+        os.path.join("data", "insar", "subsidence_los_rate_mm_yr.tif"),
+        os.path.join("data", "insar", "subsidence_los_rate_sigma_mm_yr.tif"),
+        os.path.join("data", "insar", "subsidence_coverage_fraction.tif"),
+    )
+    insar_grid = severity_grid(rate, sigma, coverage)
+    insar_severity, insar_rates = sample_to_cells(insar_grid, BBOX, width, height, rate)
+    insar_stats = summarise(rate, sigma, coverage, insar_grid)
+    add_layer(
+        "subsidence",
+        "لا تحفر: هبوط أرضي مقيس بـInSAR",
+        "mask",
+        insar_severity,
+        INSAR_SOURCE,
+        "2026-12-09",
+        "640 م مصدر، 167 م خلية",
+        INSAR_GAPS,
+    )
     add_layer(
         "terrain-hazard",
         "لا تحفر: انحدار شديد",
@@ -304,10 +335,16 @@ def main() -> int:
         },
         "calibration": {"calibrated": False, "sampleSize": 0},
         "subsidence": {
-            "sourceAr": "لا توجد طبقة هبوط InSAR لهذه النافذة بعد.",
-            "periodAr": "—",
-            "maxRateCmPerYear": 0,
-            "severeThresholdCmPerYear": 2,
+            "sourceAr": (
+                "Sentinel-1 InSAR، مسار 6 إطار 539 هابط، معالجة ASF HyP3 — "
+                "سرعة على خط النظر، موجب = هبوط"
+            ),
+            "periodAr": INSAR_PERIOD,
+            "maxRateCmPerYear": round(
+                max((item["los_rate_mm_yr"] for item in insar_stats["cores"].values()), default=0) / 10,
+                2,
+            ),
+            "severeThresholdCmPerYear": 0.8,
         },
         "permitNotice": PERMIT_NOTICE,
         "sample": False,
@@ -362,6 +399,35 @@ def main() -> int:
             "gem_active_faults_in_window": sum(1 for seg in segments if seg["source"] == "gem-active-fault"),
             "source": STRUCTURE_SOURCE,
             "caveat": STRUCTURE_GAPS,
+        },
+        "insar": {
+            "source": INSAR_SOURCE,
+            "period": INSAR_PERIOD,
+            "pairs": 88,
+            "geometry": "path 6، frame 539، هابط، burst 006_011721_IW1 و006_011720_IW1",
+            "grid": "EPSG:32638، 640 م، 163×91",
+            "sign": "موجب = بعيدًا عن القمر = هبوط",
+            "rule": {
+                "min_coverage": 0.95,
+                "sigma_multiple": 3.0,
+                "warning_rate_mm_yr": 4.0,
+                "severe_rate_mm_yr": 8.0,
+                "neighbour_rule": "6 من 8 للتحذير، 7 من 8 للحجب",
+            },
+            "stats": insar_stats,
+            "statements": {
+                "Kharif": "سرعة هبوط على خط النظر +4.0 ± 0.5 مم/سنة (8.6 سيغما)، 2024-01-23 إلى 2026-12-09، هابط؛ رأسية إرشادية ~4.8 مم/سنة.",
+                "Khamir": "لا حركة تُكتشف فوق أرضية الضوضاء، نحو ±3 مم/سنة — ليست سرعة.",
+                "Bani Suraim": "لا حركة تُكتشف فوق أرضية الضوضاء، نحو ±3 مم/سنة — ليست سرعة.",
+            },
+            "caveats": [
+                "أُزيل ميل مستوٍ لكل زوج، فالهبوط الإقليمي الواسع مستبعد بالبناء.",
+                "هندسة واحدة هابطة: خط النظر يخلط الرأسية والأفقية.",
+                "السيغما تفترض ضوضاء بيضاء؛ التضخيم للارتباط الزمني يُبقي خريف فوق 2 سيغما.",
+                "بقع ±10 مم/سنة بعيدًا عن النوى غلاف جوي وبقايا فكّ طور، وليست خطرًا.",
+            ],
+            "credit": "Contains modified Copernicus Sentinel data 2024-2026, processed by ESA; InSAR products processed by ASF DAAC HyP3.",
+            "manifest_files": ["data/insar/subsidence_manifest.json", "data/insar/subsidence_manifest.md"],
         },
         "context": _context_block(),
         "not_built": [

@@ -1,0 +1,81 @@
+{
+ "layer": "subsidence_los_rate",
+ "region": "Amran pilot (Khamir, Kharif, Bani Suraim), Yemen",
+ "period": {
+  "start": "20240123",
+  "end": "20261209",
+  "dates": 89,
+  "pairs": 88
+ },
+ "geometry": {
+  "satellite": "Sentinel-1 (C-band, 5.546 cm)",
+  "orbit": "path 6, frame 539, DESCENDING",
+  "bursts": {
+   "006_011721_IW1": "Khamir and Kharif",
+   "006_011720_IW1": "Bani Suraim"
+  },
+  "processor": "ASF HyP3 INSAR_ISCE_MULTI_BURST, ISCE2 2.6.5, 20x4 looks (80 m), VV",
+  "stack_grid": "EPSG:32638, 640 m, multilooked 8x8 from 80 m"
+ },
+ "units": {
+  "raster": "mm/yr line-of-sight",
+  "sign": "positive = displacement away from the satellite = subsidence; negative = uplift/toward satellite"
+ },
+ "method": "Per-pair spatial reference to the median of coherent pixels, per-pair planar ramp removed, coherent mask (coherence >= 0.4 and conncomp > 0 in every pair), least-squares inversion of consecutive pairs onto date-wise displacement, linear rate per pixel, sigma from the fit residual.",
+ "caveats": [
+  "Per-pair planar ramp removed, so these are differential rates relative to a plane across the tile. Broad regional subsidence is removed by construction; this measures local, settlement-scale motion.",
+  "Single descending geometry. LOS mixes vertical and horizontal; splitting them needs the ascending track (path 43, bursts 23229930/31/32).",
+  "The formal 1-sigma assumes white noise. Inflating it several-fold for temporal correlation still leaves Kharif above 2 sigma, but the number is better read as 'about 4 mm/yr, low single-digit' than as four decimal places.",
+  "The rate map still shows broad patches of +/-10 mm/yr away from the cores. Those are atmosphere and unwrapping residual, not ground motion - worth looking at so nobody mistakes them for a hazard layer."
+ ],
+ "cores": {
+  "Khamir": {
+   "lon": 43.9536,
+   "lat": 15.9879,
+   "cells": 25,
+   "los_rate_mm_yr": 2.42,
+   "se_mm_yr": 1.31,
+   "sigma": 1.85,
+   "series_rms_mm": 10.4,
+   "p16": 1.82,
+   "p84": 3.91
+  },
+  "Bani Suraim": {
+   "lon": 43.9602,
+   "lat": 16.1253,
+   "cells": 25,
+   "los_rate_mm_yr": 1.67,
+   "se_mm_yr": 1.15,
+   "sigma": 1.46,
+   "series_rms_mm": 9.1,
+   "p16": 0.01,
+   "p84": 3.87
+  },
+  "Kharif": {
+   "lon": 44.09,
+   "lat": 15.85,
+   "cells": 25,
+   "los_rate_mm_yr": 3.97,
+   "se_mm_yr": 0.46,
+   "sigma": 8.6,
+   "series_rms_mm": 3.7,
+   "p16": 3.32,
+   "p84": 4.61
+  }
+ },
+ "statements": {
+  "Kharif": "LOS subsidence rate +4.0 +/- 0.5 mm/yr (8.6 sigma), 2024-01-23 to 2026-12-09, descending. Indicative vertical ~4.8 mm/yr if motion is purely vertical (incidence 32.4 deg); order of magnitude only.",
+  "Khamir": "No detectable motion above the noise floor (about +/- 3 mm/yr).",
+  "Bani Suraim": "No detectable motion above the noise floor (about +/- 3 mm/yr)."
+ },
+ "coverage": {
+  "pixels_coherent_all_pairs_pct": 51.7,
+  "tile_cells": 14833
+ },
+ "credit": "Contains modified Copernicus Sentinel data 2024-2026, processed by ESA; InSAR products processed by ASF DAAC HyP3 (hyp3_isce2 4.1.4, ISCE 2.6.5).",
+ "files": {
+  "rate": "subsidence_los_rate_mm_yr.tif",
+  "sigma": "subsidence_los_rate_sigma_mm_yr.tif",
+  "coverage": "subsidence_coverage_fraction.tif"
+ }
+}
