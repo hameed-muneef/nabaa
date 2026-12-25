@@ -63,8 +63,13 @@ const DEFAULTS = { radiusM: 1500, topN: 5, minSeparationM: 600 } as const;
 const SEVERE_MASK = 2;
 const MODERATE_MASK = 1;
 
+/** طبقة الحجب تُوجد بنوعها لا بمفتاحها: قد تكون هبوطًا أو خطرًا تضاريسيًا. */
+function maskLayerOf(pkg: RegionPackage) {
+  return pkg.payload.layers.find((layer) => layer.kind === 'mask');
+}
+
 function maskOf(pkg: RegionPackage, cell: CellRef): number {
-  const mask = findLayer(pkg, 'subsidence');
+  const mask = maskLayerOf(pkg);
   if (!mask) return 0;
   return valueAt(mask, pkg.payload.grid, cell);
 }
@@ -128,7 +133,7 @@ export function assess(
 
   const potential = findLayer(pkg, 'potential');
   const geology = findLayer(pkg, 'geology');
-  const mask = findLayer(pkg, 'subsidence');
+  const mask = maskLayerOf(pkg);
 
   if (!potential || !geology || !mask) {
     return {

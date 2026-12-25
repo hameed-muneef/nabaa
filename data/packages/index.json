@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "packages": [
+    {
+      "regionId": "ye-highlands-01",
+      "regionNameAr": "مرتفعات صنعاء الغربية — تضاريس حقيقية",
+      "system": "volcanic-highlands",
+      "packageVersion": "2026-12-25-srtm",
+      "file": "ye-highlands-01.nabaa.json",
+      "bytes": 478416,
+      "checksum": "98b90f956e07d6c9a6b2aa67fb160e1ccfc6f316677f5d503c470951fc0112dd",
+      "builtAt": "2026-12-25T01:55:35Z",
+      "sample": false,
+      "bbox": {
+        "west": 44.1,
+        "south": 15.3,
+        "east": 44.3,
+        "north": 15.5
+      },
+      "grid": {
+        "width": 200,
+        "height": 200,
+        "cellSizeDeg": 0.0009999999999999788
+      },
+      "layers": [
+        {
+          "key": "potential",
+          "labelAr": "أولوية الموضع من التضاريس",
+          "kind": "potential",
+          "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E044.hgt.gz",
+          "sourceDate": "2026-12-25",
+          "gaps": "مشتقة من الارتفاع وحده: لا خريطة جيولوجية رقمية، ولا سجل آبار، ولا قياس هبوط. لذلك لا تُحسب درجة جدوى ولا ثقة من هذه الطبقة."
+        },
+        {
+          "key": "slope",
+          "labelAr": "الانحدار (درجة)",
+          "kind": "factor",
+          "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E044.hgt.gz",
+          "sourceDate": "2026-12-25",
+          "gaps": "متوسط انحدار الخلية من شبكة 1 ثانية قوسية، لا قياس ميداني."
+        },
+        {
+          "key": "relief",
+          "labelAr": "الفرق الارتفاعي المحلي (م)",
+          "kind": "factor",
+          "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E044.hgt.gz",
+          "sourceDate": "2026-12-25",
+          "gaps": "أعلى ناقص أدنى ارتفاع في نافذة 5×5 خلايا حول الخلية."
+        },
+        {
+          "key": "terrain-hazard",
+          "labelAr": "لا تحفر: انحدار شديد",
+          "kind": "mask",
+          "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E044.hgt.gz",
+          "sourceDate": "2026-12-25",
+          "gaps": "حجب تضاريسي فقط (انحدار ≥ 20°). لا يمثل هبوطًا أرضيًا ولا خطرًا جيولوجيًا."
+        }
+      ],
+      "stats": {
+        "elevationM": {
+          "min": 2171,
+          "max": 3011,
+          "mean": 2336
+        },
+        "slopeDeg": {
+          "max": 39.8,
+          "mean": 5.3
+        },
+        "potential": {
+          "max": 76,
+          "mean": 46.9
+        },
+        "maskCells": {
+          "severe": 2149,
+          "warning": 4004
+        }
+      }
+    }
+  ]
+}

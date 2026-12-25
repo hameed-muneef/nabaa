@@ -4,6 +4,19 @@ import { fetchPackage, type LoadResult } from './package-loader';
 import type { RegionPackage } from './package-format';
 
 export const DEMO_PACKAGE_URL = '/packages/ye-demo-01.nabaa.json';
+/** حزمة حقيقية مبنية من SRTM بخط الإنتاج في pipeline/ — تضاريس فقط. */
+export const REAL_PACKAGE_URL = '/packages/ye-highlands-01.nabaa.json';
+
+/**
+ * مفتاح التبديل: ?package=real أو VITE_PACKAGE=real يفتح الحزمة الحقيقية،
+ * وأي شيء آخر يبقي الحزمة التجريبية. الافتراضي تجريبي، فلا تُعرض بيانات حقيقية بالخطأ.
+ */
+export function packageUrl(): string {
+  const fromQuery =
+    typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('package');
+  const fromEnv = import.meta.env.VITE_PACKAGE as string | undefined;
+  return fromQuery === 'real' || fromEnv === 'real' ? REAL_PACKAGE_URL : DEMO_PACKAGE_URL;
+}
 
 export type PackageState =
   | { readonly status: 'loading' }
@@ -25,7 +38,7 @@ export function useDemoPackage(): PackageState {
   useEffect(() => {
     if (cached) return;
     let alive = true;
-    void fetchPackage(DEMO_PACKAGE_URL).then((result) => {
+    void fetchPackage(packageUrl()).then((result) => {
       cached = result;
       if (!alive) return;
       setState(

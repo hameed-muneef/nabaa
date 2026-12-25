@@ -1,0 +1,51 @@
+# تشغيل محلي: docker compose up --build
+# PostGIS للبيانات الوصفية، والـAPI يخدم الحزم من data/packages، والعامل يبني الحزم في الطابور.
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: nabaa
+      POSTGRES_PASSWORD: nabaa
+      POSTGRES_DB: nabaa
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nabaa"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://nabaa:nabaa@db:5432/nabaa
+      NABAA_PACKAGE_DIR: /srv/nabaa/data/packages
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../data/packages:/srv/nabaa/data/packages:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://nabaa:nabaa@db:5432/nabaa
+      NABAA_PACKAGE_DIR: /srv/nabaa/data/packages
+    command: ["python", "-c", "import time; from app.worker.tasks import derive_region; print('worker ready'); time.sleep(1e9)"]
+    volumes:
+      - ../data/packages:/srv/nabaa/data/packages
+      - ../data/dem:/srv/nabaa/data/dem:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
