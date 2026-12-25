@@ -15,16 +15,14 @@ export interface SurfaceOptions {
   readonly opacity: number;
 }
 
-function ramp(t: number): [number, number, number] {
-  // من الرملي الفاتح (منخفض) إلى الأخضر المزرق (مرتفع).
-  const from = [250, 240, 214];
-  const to = [12, 96, 88];
-  return [
-    Math.round(from[0] + (to[0] - from[0]) * t),
-    Math.round(from[1] + (to[1] - from[1]) * t),
-    Math.round(from[2] + (to[2] - from[2]) * t),
-  ];
-}
+/** ألوان فئات الأولوية الخمس: من الرملي (منخفض) إلى الأخضر المزرق (مرتفع). */
+const POTENTIAL_CLASSES: readonly [number, number, number][] = [
+  [250, 240, 214],
+  [213, 225, 199],
+  [160, 200, 182],
+  [86, 164, 152],
+  [12, 96, 88],
+];
 
 function canvasFor(pkg: RegionPackage): HTMLCanvasElement {
   const { width, height } = pkg.payload.grid;
@@ -35,6 +33,15 @@ function canvasFor(pkg: RegionPackage): HTMLCanvasElement {
 }
 
 /** صورة الأولوية: تدرّج متصل، والحجب الشديد يُترك شفافًا لا يُلوَّن. */
+export function potentialClassBreaks(pkg: RegionPackage): number[] {
+  const potential = findLayer(pkg, 'potential');
+  if (!potential) return [];
+  const values = (potential["values"] as number[]).slice().sort((a, b) => a - b);
+  return [0.2, 0.4, 0.6, 0.8].map(
+    (q) => values[Math.min(values.length - 1, Math.floor(q * values.length))],
+  );
+}
+
 export function potentialSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions): string | null {
   if (typeof document === 'undefined') return null;
   const potential = findLayer(pkg, 'potential');
@@ -45,15 +52,10 @@ export function potentialSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions)
   const context = canvas.getContext('2d');
   if (!context) return null;
   const image = context.createImageData(width, height);
-  // مدى التدرّج هو مدى القيم الفعلية لا 0–100: أكثر الخلايا بين 45 و62، فتدرّج كامل
-  // من 0 إلى 100 يجعل الخريطة لونًا واحدًا باهتًا بلا تمييز.
-  // المدى الفعلي للقيم لا 0–100: القيم بين 45 و57 في هذه الحزمة، فالتدرّج على 0–100
-  // يجعل كل الخريطة لونًا واحدًا. المدى الحقيقي يُظهر الفرق الصغير كما هو، لا أكثر.
-  const values = (potential["values"] as number[]).slice().sort((a, b) => a - b);
-  const low = values[Math.floor(values.length * 0.05)];
-  const high = values[Math.floor(values.length * 0.95)];
-  const span = Math.max(1, high - low);
-  const step = (value: number) => Math.max(0, Math.min(1, (value - low) / span));
+  // خمس فئات كمية لا تدرّج متصل: التدرّج على مدى 45–57 كان يُقرأ غسيلًا باهتًا عند
+  // شفافية 0.5، والفئات تُظهر البنية عند الشفافية نفسها، ولا تُقرأ كرقم دقيق — وهذا
+  // أنسب لطبقة غير معايَرة.
+  const breaks = potentialClassBreaks(pkg);
   for (let row = 0; row < height; row += 1) {
     for (let col = 0; col < width; col += 1) {
       const value = valueAt(potential, pkg.payload.grid, { row, col });
@@ -63,7 +65,11 @@ export function potentialSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions)
         image.data[index + 3] = 0;
         continue;
       }
-      const [r, g, b] = ramp(step(value));
+      const klass = Math.min(
+        POTENTIAL_CLASSES.length - 1,
+        breaks.filter((limit) => value >= limit).length,
+      );
+      const [r, g, b] = POTENTIAL_CLASSES[klass];
       image.data[index] = r;
       image.data[index + 1] = g;
       image.data[index + 2] = b;
@@ -74,6 +80,13 @@ export function potentialSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions)
   return canvas.toDataURL('image/png');
 }
 
+/**
+ * فواصل الفئات الكمية للانحدار: أربع فواصل تصنع خمس فئات.
+ *
+ * الانحدار في الحزمة معكوس ومطبَّع (0–100، الأعلى = الأقل انحدارًا)، ومداه الفعلي
+ * 48–99، فتدرّج متصل على هذا المدى الضيق لا يميّز شيئًا. الفئات الكمية تُظهر
+ * الترتيب النسبي، والمفتاح يطبع الفواصل كي لا يُقرأ اللون بلا رقم.
+ */
 /** صورة الهبوط: أصفر للمتوسط، أحمر للشديد، وشفاف حيث لا هبوط. */
 export function subsidenceSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions): string | null {
   if (typeof document === 'undefined') return null;
@@ -103,13 +116,6 @@ export function subsidenceSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions
   return canvas.toDataURL('image/png');
 }
 
-/**
- * فواصل الفئات الكمية للانحدار: أربع فواصل تصنع خمس فئات.
- *
- * الانحدار في الحزمة معكوس ومطبَّع (0–100، الأعلى = الأقل انحدارًا)، ومداه الفعلي
- * 48–99، فتدرّج متصل على هذا المدى الضيق لا يميّز شيئًا. الفئات الكمية تُظهر
- * الترتيب النسبي، والمفتاح يطبع الفواصل كي لا يُقرأ اللون بلا رقم.
- */
 export function slopeBreaks(pkg: RegionPackage): number[] {
   const layer = findLayer(pkg, 'slope');
   if (!layer) return [];

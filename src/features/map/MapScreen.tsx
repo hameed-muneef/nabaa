@@ -16,6 +16,7 @@ import { clipGeoJsonToBBox } from './clip';
 import { DENSITY_CORNERS, DENSITY_LAYERS, densityImageUrl } from './density';
 import {
   bboxCoordinates,
+  potentialClassBreaks,
   potentialSurfaceUrl,
   slopeBreaks,
   slopeSurfaceUrl,
@@ -137,6 +138,9 @@ export function MapScreen() {
   // والسطح يُخفَّف كي لا يبدو أكثر ثقة مما هو.
   const calibrated = pkg ? pkg.payload.calibration.calibrated : false;
   const slopeBreakText = pkg ? slopeBreaks(pkg).map((value) => String(Math.round(value))).join(' · ') : '';
+  const potentialBreakText = pkg
+    ? potentialClassBreaks(pkg).map((value) => String(Math.round(value))).join(' · ')
+    : '';
   // نطاق العمل يُقرأ من المصدر الواحد (COVERAGE) لا من نص مكتوب، فلا يتخلّف عن القرار.
   const coverageScale = `\u2066${COVERAGE.south}–${COVERAGE.north}\u2069 شمالًا، \u2066${COVERAGE.west}–${COVERAGE.east}\u2069 شرقًا`;
 
@@ -351,8 +355,10 @@ export function MapScreen() {
           type: 'circle',
           source: 'wells',
           paint: {
-            'circle-radius': 6,
-            'circle-stroke-width': 1.5,
+            // الآبار الأربعة الشمالية داخل 200 م من بعضها، فنصف القطر يصغر في النظرة
+            // العامة كي لا تصير كتلة واحدة، ويكبر عند التقريب.
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3, 11, 4.5, 13, 7],
+            'circle-stroke-width': 1.2,
             'circle-stroke-color': '#ffffff',
             'circle-color': [
               'match',
@@ -366,15 +372,21 @@ export function MapScreen() {
           },
         });
         map.on('click', 'wells', (event) => {
-          const feature = event.features?.[0];
-          if (!feature) return;
-          const coordinates = (feature.geometry as GeoJSON.Point).coordinates as [number, number];
+          const features = event.features ?? [];
+          if (features.length === 0) return;
+          const coordinates = (features[0].geometry as GeoJSON.Point).coordinates as [number, number];
+          // أكثر من سجل قد يقع في الموضع نفسه تقريبًا؛ نعرضها كلها لا الأول فقط.
+          const heading =
+            features.length > 1 ? `<em>${features.length} سجلات في هذا الموضع</em><br/>` : '';
+          const rows = features
+            .map(
+              (feature) =>
+                `<div><strong>${feature.properties?.label ?? ''}</strong> — ${feature.properties?.depth ?? ''}</div>`,
+            )
+            .join('');
           new maplibregl.Popup({ closeButton: true })
             .setLngLat(coordinates)
-            .setHTML(
-              `<strong>${feature.properties?.label ?? ''}</strong><br/>` +
-                `${feature.properties?.depth ?? ''}`,
-            )
+            .setHTML(heading + rows)
             .addTo(map);
         });
         map.on('mouseenter', 'wells', () => {
@@ -663,6 +675,9 @@ export function MapScreen() {
                         </label>
                         <p className="layers__legend">
                           {disabled ? layer.unavailableReason : layer.legend}
+                          {!disabled && layer.id === 'surface' && potentialBreakText
+                            ? ` فواصل الفئات: ${potentialBreakText}.`
+                            : null}
                           {!disabled && layer.id === 'surface' && !calibrated
                             ? ' الثقة منخفضة ولا معايرة على آبار معروفة النتيجة، فالسطح مُخفَّف ولا يُقرأ كدرجة جدوى.'
                             : null}
