@@ -1,128 +1,399 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import maplibregl, { type StyleSpecification } from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { hrefFor } from '../../app/router';
-import {
-  cellCenter,
-  cellOf,
-  findLayer,
-  packageCovers,
-  valueAt,
-  type GeoPoint,
-  type RegionPackage,
-} from '../../data/package-format';
+import { fetchNearbyFieldRecords } from '../../data/known-wells';
+import { cellOf, findLayer, packageCovers, valueAt, type GeoPoint } from '../../data/package-format';
 import { useDemoPackage } from '../../data/use-package';
+import { LAYER_COPY, MAP_COPY } from '../../i18n/map-copy';
 import { ar } from '../../i18n/ar';
 import { parseCoordinate } from '../../lib/arabic-digits';
+import { bboxCoordinates, potentialSurfaceUrl, slopeSurfaceUrl, subsidenceSurfaceUrl } from './surfaces';
 import './map-screen.css';
 
-const CELL_PX = 12;
+type Basemap = 'satellite' | 'terrain';
 
-function mix(from: number, to: number, t: number): number {
-  return Math.round(from + (to - from) * t);
+const SATELLITE_TILES = [
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+];
+const SATELLITE_ATTRIBUTION =
+  'صور: Esri, Maxar, Earthstar Geographics, ومجتمع GIS من OpenStreetMap';
+const TERRAIN_TILES = [
+  'https://a.tile.opentopomap.org/{z}/{x}/{y}.png',
+  'https://b.tile.opentopomap.org/{z}/{x}/{y}.png',
+  'https://c.tile.opentopomap.org/{z}/{x}/{y}.png',
+];
+const TERRAIN_ATTRIBUTION = 'OpenTopoMap (CC BY-SA) © OSM, SRTM';
+
+const GEOLOGY_COLORS: Record<string, string> = {
+  su: '#f4c20d',
+  sc: '#7fb3d5',
+  vb: '#c0392b',
+  py: '#d98880',
+  sm: '#a9cce3',
+  vi: '#e59866',
+  ss: '#d5dbdb',
+  cl: '#b2babb',
+  va: '#af7ac5',
+  pi: '#f0b27a',
+  mt: '#7d6608',
+  nd: '#eeeeee',
+};
+
+function baseStyle(): StyleSpecification {
+  return {
+    version: 8,
+    sources: {
+      satellite: {
+        type: 'raster',
+        tiles: SATELLITE_TILES,
+        tileSize: 256,
+      },
+      terrain: {
+        type: 'raster',
+        tiles: TERRAIN_TILES,
+        tileSize: 256,
+      },
+    },
+    layers: [
+      { id: 'bg', type: 'background', paint: { 'background-color': '#f2efe9' } },
+      { id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'visible' } },
+      { id: 'terrain', type: 'raster', source: 'terrain', layout: { visibility: 'none' } },
+    ],
+  };
 }
 
-/** تدرّج من الرملي (أولوية منخفضة) إلى الأخضر المزرق (أولوية عالية). */
-function potentialColor(value: number): string {
-  const t = Math.max(0, Math.min(1, value / 100));
-  const r = mix(246, 15, t);
-  const g = mix(244, 118, t);
-  const b = mix(239, 110, t);
-  return `rgb(${r}, ${g}, ${b})`;
-}
-
-interface GridProps {
-  readonly pkg: RegionPackage;
-  readonly selected: GeoPoint | null;
-  readonly onPick: (point: GeoPoint) => void;
-}
-
-function GridCanvas({ pkg, selected, onPick }: GridProps) {
-  const { width, height } = pkg.payload.grid;
-  const potential = findLayer(pkg, 'potential');
-  const mask = findLayer(pkg, 'subsidence');
-
-  const cells = useMemo(() => {
-    const out: { key: string; x: number; y: number; fill: string; mask: number }[] = [];
-    for (let row = 0; row < height; row += 1) {
-      for (let col = 0; col < width; col += 1) {
-        const value = potential ? valueAt(potential, pkg.payload.grid, { row, col }) : 0;
-        const maskValue = mask ? valueAt(mask, pkg.payload.grid, { row, col }) : 0;
-        out.push({
-          key: `${row}:${col}`,
-          x: col * CELL_PX,
-          y: row * CELL_PX,
-          fill: potentialColor(value),
-          mask: maskValue,
-        });
-      }
-    }
-    return out;
-  }, [pkg, potential, mask, width, height]);
-
-  const selectedCell = selected ? cellOf(pkg, selected) : null;
-
-  return (
-    <svg
-      className="grid"
-      viewBox={`0 0 ${width * CELL_PX} ${height * CELL_PX}`}
-      role="img"
-      aria-label={ar.map.title}
-      onClick={(event) => {
-        const box = event.currentTarget.getBoundingClientRect();
-        const x = ((event.clientX - box.left) / box.width) * width * CELL_PX;
-        const y = ((event.clientY - box.top) / box.height) * height * CELL_PX;
-        const col = Math.floor(x / CELL_PX);
-        const row = Math.floor(y / CELL_PX);
-        if (row < 0 || col < 0 || row >= height || col >= width) return;
-        onPick(cellCenter(pkg, { row, col }));
-      }}
-    >
-      {cells.map((cell) => (
-        <rect
-          key={cell.key}
-          x={cell.x}
-          y={cell.y}
-          width={CELL_PX}
-          height={CELL_PX}
-          fill={cell.fill}
-        />
-      ))}
-      {cells
-        .filter((cell) => cell.mask > 0)
-        .map((cell) => (
-          <rect
-            key={`m-${cell.key}`}
-            x={cell.x}
-            y={cell.y}
-            width={CELL_PX}
-            height={CELL_PX}
-            className={cell.mask >= 2 ? 'grid__mask grid__mask--severe' : 'grid__mask'}
-          />
-        ))}
-      {selectedCell ? (
-        <rect
-          x={selectedCell.col * CELL_PX}
-          y={selectedCell.row * CELL_PX}
-          width={CELL_PX}
-          height={CELL_PX}
-          className="grid__selected"
-        />
-      ) : null}
-    </svg>
-  );
+interface FieldWell {
+  readonly id: number;
+  readonly lat: number;
+  readonly lon: number;
+  readonly outcome: string;
+  readonly status: string;
+  readonly depth_m: number | null;
+  readonly distance_m: number;
 }
 
 export function MapScreen() {
   const state = useDemoPackage();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const visibleRef = useRef<Record<string, boolean> | null>(null);
+  const wellsRef = useRef<readonly FieldWell[]>([]);
+  const [basemap, setBasemap] = useState<Basemap>('satellite');
+  const [visible, setVisible] = useState<Record<string, boolean>>({
+    surface: true,
+    geology: false,
+    structure: true,
+    subsidence: true,
+    slope: false,
+    coverage: true,
+    wells: true,
+    reference: false,
+  });
   const [point, setPoint] = useState<GeoPoint | null>(null);
   const [latText, setLatText] = useState('');
   const [lonText, setLonText] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
+  const [wells, setWells] = useState<readonly FieldWell[]>([]);
 
-  if (state.status === 'loading') {
-    return <p className="map__muted">{ar.home.loading}</p>;
-  }
+  visibleRef.current = visible;
+  wellsRef.current = wells;
+  const pkg = state.status === 'ready' ? state.pkg : null;
+  const cellM = pkg ? Math.round(pkg.payload.grid.cellSizeDeg * 110_574) : 166;
+
+  const surfaces = useMemo(() => {
+    if (!pkg) return null;
+    return {
+      potential: potentialSurfaceUrl(pkg, { opacity: 0.8 }),
+      subsidence: subsidenceSurfaceUrl(pkg, { opacity: 0.6 }),
+      slope: slopeSurfaceUrl(pkg, { opacity: 0.45 }),
+      coordinates: bboxCoordinates(pkg),
+    };
+  }, [pkg]);
+
+  useEffect(() => {
+    if (!pkg) return;
+    void fetchNearbyFieldRecords(
+      { lat: (pkg.payload.bbox.north + pkg.payload.bbox.south) / 2,
+        lon: (pkg.payload.bbox.east + pkg.payload.bbox.west) / 2 },
+      50,
+    ).then((rows) => {
+      if (rows) setWells(rows as readonly FieldWell[]);
+    });
+  }, [pkg]);
+
+  // إنشاء الخريطة مرة واحدة
+  useEffect(() => {
+    if (!pkg || !containerRef.current || mapRef.current) return;
+    const { west, south, east, north } = pkg.payload.bbox;
+    const map = new maplibregl.Map({
+      container: containerRef.current,
+      style: baseStyle(),
+      bounds: [
+        [west, south],
+        [east, north],
+      ],
+      fitBoundsOptions: { padding: 12 },
+      attributionControl: false,
+    });
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
+    mapRef.current = map;
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
+  }, [pkg]);
+
+  // إضافة المصادر والطبقات بعد التحميل
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !pkg || !surfaces) return;
+
+    const addAll = () => {
+      if (!map.getSource('surface')) {
+        for (const [id, url, layerOpacity] of [
+          ['surface', surfaces.potential, 0.8],
+          ['subsidence-surface', surfaces.subsidence, 0.6],
+          ['slope-surface', surfaces.slope, 0.45],
+        ] as const) {
+          if (!url) continue;
+          map.addSource(id, { type: 'image', url, coordinates: surfaces.coordinates });
+          map.addLayer({
+            id,
+            type: 'raster',
+            source: id,
+            paint: {
+              'raster-opacity': layerOpacity,
+              'raster-fade-duration': 0,
+            },
+          });
+        }
+      }
+      if (!map.getSource('geology')) {
+        map.addSource('geology', { type: 'geojson', data: '/layers/amran-geology.geojson' });
+        map.addLayer({
+          id: 'geology',
+          type: 'fill',
+          source: 'geology',
+          paint: {
+            'fill-color': [
+              'match',
+              ['get', 'code'],
+              ...Object.entries(GEOLOGY_COLORS).flat(),
+              '#cccccc',
+            ],
+            'fill-opacity': 0.35,
+            'fill-outline-color': 'rgba(60,60,60,0.45)',
+          },
+        });
+      }
+      if (!map.getSource('structure')) {
+        map.addSource('structure', { type: 'geojson', data: '/layers/amran-structure.geojson' });
+        map.addLayer({
+          id: 'structure',
+          type: 'line',
+          source: 'structure',
+          paint: { 'line-color': '#5b2c6f', 'line-width': 1.4, 'line-dasharray': [2, 1] },
+        });
+      }
+      if (!map.getSource('coverage')) {
+        const coverage = pkg.payload.coverage ?? pkg.payload.bbox;
+        map.addSource('coverage', {
+          type: 'geojson',
+          data: {
+            type: 'Feature',
+            properties: {},
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                [coverage.west, coverage.south],
+                [coverage.east, coverage.south],
+                [coverage.east, coverage.north],
+                [coverage.west, coverage.north],
+                [coverage.west, coverage.south],
+              ],
+            },
+          },
+        });
+        map.addLayer({
+          id: 'coverage',
+          type: 'line',
+          source: 'coverage',
+          paint: { 'line-color': '#1b4f72', 'line-width': 2, 'line-dasharray': [3, 2] },
+        });
+      }
+      if (!map.getSource('reference')) {
+        const points = pkg.payload.wellsReference?.points ?? [];
+        map.addSource('reference', {
+          type: 'geojson',
+          data: {
+            type: 'FeatureCollection',
+            features: points.map((well) => ({
+              type: 'Feature' as const,
+              properties: { waterLevelM: well.waterLevelM, wellId: well.wellId },
+              geometry: { type: 'Point' as const, coordinates: [well.lon, well.lat] },
+            })),
+          },
+        });
+        map.addLayer({
+          id: 'reference',
+          type: 'circle',
+          source: 'reference',
+          paint: {
+            'circle-radius': 2.2,
+            'circle-color': '#6b7280',
+            'circle-opacity': 0.7,
+          },
+        });
+      }
+      if (!map.getSource('wells')) {
+        map.addSource('wells', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        map.addLayer({
+          id: 'wells',
+          type: 'circle',
+          source: 'wells',
+          paint: {
+            'circle-radius': 6,
+            'circle-stroke-width': 1.5,
+            'circle-stroke-color': '#ffffff',
+            'circle-color': [
+              'match',
+              ['get', 'outcome'],
+              'success', '#1e8449',
+              'dry', '#b03a2e',
+              'seasonalDry', '#ca6f1e',
+              'abandoned', '#7f8c8d',
+              '#2e86c1',
+            ],
+          },
+        });
+        map.on('click', 'wells', (event) => {
+          const feature = event.features?.[0];
+          if (!feature) return;
+          const coordinates = (feature.geometry as GeoJSON.Point).coordinates as [number, number];
+          new maplibregl.Popup({ closeButton: true })
+            .setLngLat(coordinates)
+            .setHTML(
+              `<strong>${feature.properties?.label ?? ''}</strong><br/>` +
+                `${feature.properties?.depth ?? ''}`,
+            )
+            .addTo(map);
+        });
+        map.on('mouseenter', 'wells', () => {
+          map.getCanvas().style.cursor = 'pointer';
+        });
+        map.on('mouseleave', 'wells', () => {
+          map.getCanvas().style.cursor = '';
+        });
+      }
+      // حالة الإظهار الحالية تُطبَّق فورًا بعد الإضافة، وإلا ظهرت كل الطبقات في البداية.
+      const current = visibleRef.current ?? {};
+      for (const [layerKey, stateKey] of Object.entries({
+        surface: 'surface',
+        'subsidence-surface': 'subsidence',
+        'slope-surface': 'slope',
+        geology: 'geology',
+        structure: 'structure',
+        coverage: 'coverage',
+        wells: 'wells',
+        reference: 'reference',
+      })) {
+        if (map.getLayer(layerKey)) {
+          map.setLayoutProperty(layerKey, 'visibility', current[stateKey] ? 'visible' : 'none');
+        }
+      }
+
+      // آبار وصلت قبل جاهزية الطبقات: تُرسم الآن، وإلا بقيت غير ظاهرة.
+      if (wellsRef.current.length && map.getSource('wells')) {
+        (map.getSource('wells') as maplibregl.GeoJSONSource).setData({
+          type: 'FeatureCollection',
+          features: wellsRef.current.map((well) => ({
+            type: 'Feature' as const,
+            properties: {
+              outcome: well.status === 'pending' ? 'pending' : well.outcome,
+              label: well.outcome,
+              depth: well.depth_m === null ? 'العمق غير معروف' : `العمق ${well.depth_m} م`,
+            },
+            geometry: { type: 'Point' as const, coordinates: [well.lon, well.lat] },
+          })),
+        });
+      }
+
+      // النقر على الخريطة يختار نقطة
+      map.on('click', (event) => {
+        setPoint({ lat: event.lngLat.lat, lon: event.lngLat.lng });
+        setLatText(event.lngLat.lat.toFixed(5));
+        setLonText(event.lngLat.lng.toFixed(5));
+        setMessage(null);
+      });
+    };
+
+    if (map.isStyleLoaded()) addAll();
+    else map.once('load', addAll);
+  }, [pkg, surfaces]);
+
+  // الآبار الميدانية
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.getSource('wells')) return;
+    const labels: Record<string, string> = {
+      success: 'منتجة',
+      dry: 'جافة',
+      seasonalDry: 'جفت موسميًا',
+      abandoned: 'مهجورة',
+      weak: 'ضعيفة',
+    };
+    (map.getSource('wells') as maplibregl.GeoJSONSource).setData({
+      type: 'FeatureCollection',
+      features: wells.map((well) => ({
+        type: 'Feature' as const,
+        properties: {
+          outcome: well.status === 'pending' ? 'pending' : well.outcome,
+          label: labels[well.outcome] ?? well.outcome,
+          depth: well.depth_m === null ? 'العمق غير معروف' : `العمق ${well.depth_m} م`,
+        },
+        geometry: { type: 'Point' as const, coordinates: [well.lon, well.lat] },
+      })),
+    });
+  }, [wells]);
+
+  // تبديل الخريطة الأساس
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    if (map.getLayer('satellite')) {
+      map.setLayoutProperty('satellite', 'visibility', basemap === 'satellite' ? 'visible' : 'none');
+    }
+    if (map.getLayer('terrain')) {
+      map.setLayoutProperty('terrain', 'visibility', basemap === 'terrain' ? 'visible' : 'none');
+    }
+  }, [basemap]);
+
+  // إظهار وإخفاء الطبقات
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    const mapIds: Record<string, string> = {
+      surface: 'surface',
+      subsidence: 'subsidence-surface',
+      slope: 'slope-surface',
+      geology: 'geology',
+      structure: 'structure',
+      coverage: 'coverage',
+      wells: 'wells',
+      reference: 'reference',
+    };
+    for (const [key, layerId] of Object.entries(mapIds)) {
+      if (map.getLayer(layerId)) {
+        map.setLayoutProperty(layerId, 'visibility', visible[key] ? 'visible' : 'none');
+      }
+    }
+  }, [visible, surfaces]);
+
+  if (state.status === 'loading') return <p className="map__muted">{ar.home.loading}</p>;
   if (state.status === 'error') {
     return (
       <div className="card">
@@ -136,17 +407,12 @@ export function MapScreen() {
     );
   }
 
-  const pkg = state.pkg;
-  const selectedCell = point ? cellOf(pkg, point) : null;
-  const mask = findLayer(pkg, 'subsidence');
-  const selectedMask = selectedCell && mask ? valueAt(mask, pkg.payload.grid, selectedCell) : 0;
-
-  const pick = (next: GeoPoint) => {
-    setPoint(next);
-    setLatText(next.lat.toFixed(5));
-    setLonText(next.lon.toFixed(5));
-    setMessage(null);
-  };
+  const pkgReady = state.pkg;
+  const selectedCell = point ? cellOf(pkgReady, point) : null;
+  const potential = findLayer(pkgReady, 'potential');
+  const mask = findLayer(pkgReady, 'subsidence');
+  const score = selectedCell && potential ? valueAt(potential, pkgReady.payload.grid, selectedCell) : null;
+  const selectedMask = selectedCell && mask ? valueAt(mask, pkgReady.payload.grid, selectedCell) : 0;
 
   const useGps = () => {
     if (!('geolocation' in navigator)) {
@@ -158,11 +424,12 @@ export function MapScreen() {
       (position) => {
         setLocating(false);
         const next = { lat: position.coords.latitude, lon: position.coords.longitude };
-        if (!packageCovers(pkg, next)) {
+        if (!packageCovers(pkgReady, next)) {
           setMessage(ar.map.outside);
           return;
         }
-        pick(next);
+        setPoint(next);
+        mapRef.current?.flyTo({ center: [next.lon, next.lat], zoom: 13 });
       },
       () => {
         setLocating(false);
@@ -179,44 +446,82 @@ export function MapScreen() {
       setMessage(ar.map.invalid);
       return;
     }
-    const next = { lat, lon };
-    if (!packageCovers(pkg, next)) {
+    if (!packageCovers(pkgReady, { lat, lon })) {
       setMessage(ar.map.outside);
       return;
     }
-    pick(next);
+    setPoint({ lat, lon });
+    mapRef.current?.flyTo({ center: [lon, lat], zoom: 13 });
   };
 
   return (
     <section aria-labelledby="map-title">
       <h1 id="map-title" className="map__title">
-        {ar.map.title}
+        {MAP_COPY.title}
       </h1>
-      <p className="map__lead">{ar.map.lead}</p>
+      <p className="map__lead">{MAP_COPY.lead}</p>
 
-      <div className="map__canvas">
-        <GridCanvas pkg={pkg} selected={point} onPick={pick} />
+      <div className="basemap">
+        <span className="basemap__label">{MAP_COPY.basemap}</span>
+        <div className="basemap__buttons" role="group" aria-label={MAP_COPY.basemap}>
+          <button
+            type="button"
+            className={`chip ${basemap === 'satellite' ? 'chip--on' : ''}`}
+            aria-pressed={basemap === 'satellite'}
+            onClick={() => setBasemap('satellite')}
+          >
+            {MAP_COPY.satellite}
+          </button>
+          <button
+            type="button"
+            className={`chip ${basemap === 'terrain' ? 'chip--on' : ''}`}
+            aria-pressed={basemap === 'terrain'}
+            onClick={() => setBasemap('terrain')}
+          >
+            {MAP_COPY.terrain}
+          </button>
+        </div>
       </div>
 
-      <div className="map__legend" aria-label={ar.map.legend}>
-        <span className="map__legend-item">
-          <i className="map__swatch map__swatch--high" aria-hidden="true" /> {ar.map.legendHigh}
-        </span>
-        <span className="map__legend-item">
-          <i className="map__swatch map__swatch--low" aria-hidden="true" /> {ar.map.legendLow}
-        </span>
-        <span className="map__legend-item">
-          <i className="map__swatch map__swatch--severe" aria-hidden="true" /> {ar.map.legendSevere}
-        </span>
-        <span className="map__legend-item">
-          <i className="map__swatch map__swatch--moderate" aria-hidden="true" />{' '}
-          {ar.map.legendModerate}
-        </span>
-      </div>
+      <div className="map__canvas map__canvas--live" ref={containerRef} />
 
-      <p className="map__note">
-        {ar.map.gridNote(Math.round(pkg.payload.grid.cellSizeDeg * 111_320))}
+      <p className="map__attribution">
+        {`الصور الجوية: ${SATELLITE_ATTRIBUTION} · التضاريس: ${TERRAIN_ATTRIBUTION}`}
       </p>
+
+      <p className="map__note">{MAP_COPY.surfaceNote(cellM)}</p>
+      <p className="map__note">{MAP_COPY.offlineNote}</p>
+
+      <div className="card layers">
+        <h2 className="card__title">{MAP_COPY.layers}</h2>
+        <ul className="layers__list">
+          {LAYER_COPY.map((layer) => {
+            const disabled = Boolean(layer.unavailableReason);
+            const on = visible[layer.id] ?? false;
+            return (
+              <li key={layer.id} className="layers__item">
+                <label className="layers__toggle">
+                  <input
+                    type="checkbox"
+                    checked={!disabled && on}
+                    disabled={disabled}
+                    onChange={() => setVisible((current) => ({ ...current, [layer.id]: !on }))}
+                  />
+                  <span className="layers__name">{layer.label}</span>
+                  {disabled ? <span className="layers__badge">{MAP_COPY.unavailable}</span> : null}
+                </label>
+                <p className="layers__legend">
+                  {disabled ? layer.unavailableReason : layer.legend}
+                </p>
+                <p className="layers__source">
+                  <span>{layer.source}</span>
+                  <span className="layers__scale">{layer.scale}</span>
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
 
       <div className="card">
         <div className="map__fields">
@@ -226,7 +531,7 @@ export function MapScreen() {
               inputMode="decimal"
               value={latText}
               onChange={(event) => setLatText(event.target.value)}
-              placeholder="15.35200"
+              placeholder="15.86000"
               dir="ltr"
             />
           </label>
@@ -236,7 +541,7 @@ export function MapScreen() {
               inputMode="decimal"
               value={lonText}
               onChange={(event) => setLonText(event.target.value)}
-              placeholder="44.20500"
+              placeholder="44.03000"
               dir="ltr"
             />
           </label>
@@ -258,27 +563,28 @@ export function MapScreen() {
         ) : null}
 
         {point ? (
-          <p className="map__selected" dir="ltr">
-            {point.lat.toFixed(5)}, {point.lon.toFixed(5)}
-          </p>
-        ) : null}
-
-        {selectedMask >= 2 ? <p className="map__warning">{ar.map.inSevere}</p> : null}
+          <div className="map__picked">
+            <p className="map__selected" dir="ltr">
+              {point.lat.toFixed(5)}, {point.lon.toFixed(5)}
+            </p>
+            <p className="map__score">
+              {MAP_COPY.scoreHere}: <strong dir="ltr">{score ?? '—'}</strong> من 100
+            </p>
+            {selectedMask >= 2 ? <p className="map__warning">{ar.map.inSevere}</p> : null}
+            <a
+              className="button button--primary"
+              href={hrefFor('/assessment', {
+                lat: point.lat.toFixed(5),
+                lon: point.lon.toFixed(5),
+              })}
+            >
+              {MAP_COPY.openReport}
+            </a>
+          </div>
+        ) : (
+          <p className="map__note">{MAP_COPY.tapHint}</p>
+        )}
       </div>
-
-      {point ? (
-        <div className="map__cta">
-          <a
-            className="button button--primary"
-            href={hrefFor('/assessment', {
-              lat: point.lat.toFixed(5),
-              lon: point.lon.toFixed(5),
-            })}
-          >
-            {ar.map.calculate}
-          </a>
-        </div>
-      ) : null}
     </section>
   );
 }

@@ -23,6 +23,7 @@
     "@capacitor/android": "^8.6.2",
     "@capacitor/core": "^8.6.2",
     "@fontsource/tajawal": "^5.2.5",
+    "maplibre-gl": "^4.7.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "vite-plugin-pwa": "^2.0.0"

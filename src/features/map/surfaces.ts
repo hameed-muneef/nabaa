@@ -1,0 +1,150 @@
+/**
+ * أسطح الخريطة: تُرسم مرة واحدة على canvas من شبكة الحزمة، ثم تُعرض كصورة.
+ *
+ * الحساب لا يجري لكل بكسل على الهاتف: الشبكة 267×333 محسوبة سلفًا في الحزمة، فنرسمها
+ * كما هي. ودقة الخلية 166 م معلنة في المفتاح، فلا تُقرأ الصورة كأنها أدق مما هي.
+ */
+
+import { findLayer, valueAt, type RegionPackage } from '../../data/package-format';
+
+export interface SurfaceOptions {
+  /**
+   * تُترك للتوافق فقط: الشفافية تُطبَّق على طبقة الخريطة (raster-opacity) لا داخل
+   * الصورة، لأن حواف بلاطات الصورة الشفافة تُظهر لون الخلفية كخطوط بيضاء.
+   */
+  readonly opacity: number;
+}
+
+function ramp(t: number): [number, number, number] {
+  // من الرملي الفاتح (منخفض) إلى الأخضر المزرق (مرتفع).
+  const from = [250, 240, 214];
+  const to = [12, 96, 88];
+  return [
+    Math.round(from[0] + (to[0] - from[0]) * t),
+    Math.round(from[1] + (to[1] - from[1]) * t),
+    Math.round(from[2] + (to[2] - from[2]) * t),
+  ];
+}
+
+function canvasFor(pkg: RegionPackage): HTMLCanvasElement {
+  const { width, height } = pkg.payload.grid;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+/** صورة الأولوية: تدرّج متصل، والحجب الشديد يُترك شفافًا لا يُلوَّن. */
+export function potentialSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions): string | null {
+  if (typeof document === 'undefined') return null;
+  const potential = findLayer(pkg, 'potential');
+  if (!potential) return null;
+  const severe = findLayer(pkg, 'subsidence');
+  const { width, height } = pkg.payload.grid;
+  const canvas = canvasFor(pkg);
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  const image = context.createImageData(width, height);
+  // مدى التدرّج هو مدى القيم الفعلية لا 0–100: أكثر الخلايا بين 45 و62، فتدرّج كامل
+  // من 0 إلى 100 يجعل الخريطة لونًا واحدًا باهتًا بلا تمييز.
+  // المدى الفعلي للقيم لا 0–100: القيم بين 45 و57 في هذه الحزمة، فالتدرّج على 0–100
+  // يجعل كل الخريطة لونًا واحدًا. المدى الحقيقي يُظهر الفرق الصغير كما هو، لا أكثر.
+  const values = (potential["values"] as number[]).slice().sort((a, b) => a - b);
+  const low = values[Math.floor(values.length * 0.05)];
+  const high = values[Math.floor(values.length * 0.95)];
+  const span = Math.max(1, high - low);
+  const step = (value: number) => Math.max(0, Math.min(1, (value - low) / span));
+  for (let row = 0; row < height; row += 1) {
+    for (let col = 0; col < width; col += 1) {
+      const value = valueAt(potential, pkg.payload.grid, { row, col });
+      const blocked = severe ? valueAt(severe, pkg.payload.grid, { row, col }) >= 2 : false;
+      const index = (row * width + col) * 4;
+      if (blocked) {
+        image.data[index + 3] = 0;
+        continue;
+      }
+      const [r, g, b] = ramp(step(value));
+      image.data[index] = r;
+      image.data[index + 1] = g;
+      image.data[index + 2] = b;
+      image.data[index + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return canvas.toDataURL('image/png');
+}
+
+/** صورة الهبوط: أصفر للمتوسط، أحمر للشديد، وشفاف حيث لا هبوط. */
+export function subsidenceSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions): string | null {
+  if (typeof document === 'undefined') return null;
+  const layer = findLayer(pkg, 'subsidence');
+  if (!layer) return null;
+  const { width, height } = pkg.payload.grid;
+  const canvas = canvasFor(pkg);
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  const image = context.createImageData(width, height);
+  for (let row = 0; row < height; row += 1) {
+    for (let col = 0; col < width; col += 1) {
+      const value = valueAt(layer, pkg.payload.grid, { row, col });
+      const index = (row * width + col) * 4;
+      if (value <= 0) {
+        image.data[index + 3] = 0;
+        continue;
+      }
+      const severe = value >= 2;
+      image.data[index] = severe ? 190 : 232;
+      image.data[index + 1] = severe ? 40 : 176;
+      image.data[index + 2] = severe ? 40 : 40;
+      image.data[index + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return canvas.toDataURL('image/png');
+}
+
+/** صورة الانحدار: الأشد انحدارًا أغمق، والمنبسط فاتح. */
+export function slopeSurfaceUrl(pkg: RegionPackage, options: SurfaceOptions): string | null {
+  if (typeof document === 'undefined') return null;
+  const layer = findLayer(pkg, 'slope');
+  if (!layer) return null;
+  const { width, height } = pkg.payload.grid;
+  const canvas = canvasFor(pkg);
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  const image = context.createImageData(width, height);
+  for (let row = 0; row < height; row += 1) {
+    for (let col = 0; col < width; col += 1) {
+      const value = valueAt(layer, pkg.payload.grid, { row, col });
+      const t = Math.max(0, Math.min(1, value / 100));
+      const index = (row * width + col) * 4;
+      image.data[index] = Math.round(250 - 130 * t);
+      image.data[index + 1] = Math.round(246 - 110 * t);
+      image.data[index + 2] = Math.round(232 - 60 * t);
+      image.data[index + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return canvas.toDataURL('image/png');
+}
+
+/** إحداثيات الصورة كما يريدها MapLibre: الزوايا الأربع. */
+/** حدود التصنيف الكمّي، تُعرض في المفتاح كي لا يُقرأ اللون بلا معنى. */
+export function potentialBreaks(pkg: RegionPackage): number[] {
+  const potential = findLayer(pkg, 'potential');
+  if (!potential) return [];
+  const values = (potential["values"] as number[]).slice().sort((a, b) => a - b);
+  return Array.from({ length: 9 }, (_, index) =>
+    values[Math.min(values.length - 1, Math.floor((index / 9) * values.length))],
+  );
+}
+
+export function bboxCoordinates(pkg: RegionPackage): [[number, number], [number, number], [number, number], [number, number]] {
+  const { west, south, east, north } = pkg.payload.bbox;
+  return [
+    [west, north],
+    [east, north],
+    [east, south],
+    [west, south],
+  ];
+}
