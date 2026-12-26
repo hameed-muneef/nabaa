@@ -20,14 +20,22 @@ const PACKAGES: Record<string, string> = {
 };
 
 /**
- * مفتاح التبديل: ?package=amran أو ?package=real أو VITE_PACKAGE يفتح حزمة حقيقية،
- * وأي شيء آخر (أو لا شيء) يبقي الحزمة التجريبية، فلا تُعرض بيانات حقيقية بالخطأ.
+ * الافتراضي صار الحزمة الحقيقية المبنية من SRTM وGLiM، لأن التطبيق صار يعمل على
+ * بيانات حقيقية. الحزمة المُصنَّعة تبقى متاحة للمقارنة والاختبار بـ?package=demo،
+ * ولا تُحذف: هي المرجع الذي يُقاس عليه ما تغيّر.
+ *
+ * ومعرّف منطقة لم يُذكر هنا يُقرأ من packages/<regionId>.nabaa.json مباشرةً، لأن
+ * خط الإنتاج يبني مناطق جديدة بأسمائها، والتطبيق يجب أن يفتح ما بناه الخط بلا
+ * تعديل في الشيفرة لكل منطقة.
  */
 export function packageUrl(): string {
   const fromQuery =
     typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('package');
-  const key = fromQuery ?? (import.meta.env.VITE_PACKAGE as string | undefined) ?? 'demo';
-  return PACKAGES[key] ?? DEMO_PACKAGE_URL;
+  const key = fromQuery ?? (import.meta.env.VITE_PACKAGE as string | undefined) ?? 'real';
+  if (PACKAGES[key]) return PACKAGES[key];
+  // معرّف منطقة صالح: حروف لاتينية صغيرة وأرقام وشرطة. لا مسارات ولا نقاط.
+  if (/^[a-z0-9][a-z0-9_-]{2,63}$/.test(key)) return `${BASE}packages/${key}.nabaa.json`;
+  return DEMO_PACKAGE_URL;
 }
 
 export type PackageState =
