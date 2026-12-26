@@ -147,3 +147,56 @@ Ed25519 على تجزئة الحمولة (`sha256` بصيغة hex). كل صف ي
 - لا مصادقة على `/api/v1/admin/*` غير الرمز الواحد، ولا سجل تدقيق.
 - لا اختبار تكامل حقيقي على Docker (الصورة لم تُبنَ هنا: لا docker في هذه البيئة).
 - لا نسخ احتياطي، ولا سياسة احتفاظ، ولا مراقبة.
+
+---
+
+# مفتاح التوقيع: ما يُفعل بالضبط، وما لا يُفعل أبدًا
+
+## لماذا لا يُحفظ في الـvault
+
+الـvault يحفظ بطاقات ودخولًا وعناوين وأرقامًا وSSN وتأمينًا صحيًا، ولا يعيد قيمة
+سرّية إلى أي عملية. لا يوجد مسار من سرّ في الـvault إلى عملية توقيع محلية: من
+يوقّع يحتاج البايتات، والـvault لا يعطيها. فمفتاح التوقيع لا يعيش هناك، وأي محاولة
+لذلك ستنتهي بمفتاح لا يستطيع أحد استخدامه. يُقال هذا مرة واحدة هنا كي لا يُجرَّب ثانية.
+
+## توليد المفتاح (مرة واحدة، عند إنشاء الحساب)
+
+```bash
+python3 - <<'EOF'
+import base64, hashlib, os
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+key = Ed25519PrivateKey.generate()
+seed = key.private_bytes(
+    encoding=serialization.Encoding.Raw,
+    format=serialization.PrivateFormat.Raw,
+    encryption_algorithm=serialization.NoEncryption(),
+)
+print("NABAA_SIGNING_KEY =", base64.b64encode(seed).decode())
+print("NABAA_TRUSTED_KEY_ID =", hashlib.sha256(key.public_key().public_bytes_raw()).hexdigest()[:16])
+EOF
+```
+
+- `NABAA_SIGNING_KEY` ← القيمة الأولى (البذرة، 32 بايت base64). سرّ في Render، مرة واحدة.
+- `NABAA_TRUSTED_KEY_ID` ← القيمة الثانية (16 حرفًا). ليست سرًّا، لكنها تُضبط معه.
+- **النصف الخاص لا يُودَع في المستودع ولا يُلصق في محادثة ولا يُكتب في STATE.md.**
+  يُدخل مباشرة في حقل السرّ في Render ثم يُمحى من الحافظة.
+- بعد التوليد، تحقق: `GET /api/v1/signing-key` يجب أن يعيد نفس `keyId`.
+
+## ما أثبته الفحص المحلي بدل بناء الصورة (لا docker في هذه البيئة)
+
+1. كل مسار COPY في Dockerfile موجود في الشجرة بالمسار نفسه، بما فيها مدخلات مرحلة
+   node (package.json، package-lock.json، index.html، vite.config.ts، tsconfig.json،
+   src، public، scripts) ونسخة dist إلى /app/dist.
+2. بناء الواجهة بمجموعة مدخلات مرحلة node وحدها ينتج dist فيه assets وpackages،
+   وindex.html يطلب `./assets/...` لأن `base: './'`، وهو ما يعمل مع hash routing.
+3. بيئة نظيفة من requirements.txt: 18 استيرادًا تمر، ومنها cryptography 43.0.3.
+4. `python -m app.migrate` على قاعدة حقيقية: postgis 3.5، سبعة ترحيلات مسجّلة.
+   و`python -m app.worker.loop` بلا وسائط سحب مهمة حقيقية وأتمّها إلى done بحزمة
+   موقّعة، واستمر يعمل (لم يخرج).
+5. NABAA_STATIC_DIR في الصورة = /app/dist، و/ يخدم index.html، و/assets و/packages
+   تعمل، و/healthz ما زال يذهب إلى الـAPI لا إلى الملفات.
+
+**الشيء الوحيد الذي يثبته أول بناء على Render ولا يمكن إثباته هنا: بناء الصورة
+نفسها** (طبقات node وpython، تثبيت الحزم داخل الصورة، ونسخ dist بين المرحلتين).
