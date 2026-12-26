@@ -309,7 +309,9 @@ def test_versions_keep_history_and_move_the_pointer(clean, key_file, tmp_path):
     assert registry.resolve("ye-highlands-01", str(first["id"]))["id"] == first["id"]
     assert registry.resolve("ye-highlands-01", "2026-12-26-v2")["id"] == second["id"]
     assert registry.resolve("ye-highlands-01", "current")["id"] == second["id"]
-    assert registry.resolve("ye-highlands-01", "2026-12-26")["isCurrent"] in (True, False)
+    # التاريخ يُشتق من الصف نفسه: تاريخ بناء الحزمة المشحونة يختلف عن تاريخ اليوم.
+    day = current[0]["builtAt"][:10]
+    assert registry.resolve("ye-highlands-01", day)["id"] in (first["id"], second["id"])
     assert os.path.exists(old["storagePath"]) and os.path.exists(current[0]["storagePath"])
     assert old["storagePath"] != current[0]["storagePath"]
     with pytest.raises(PackageNotFoundInRegistry):

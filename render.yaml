@@ -1,0 +1,72 @@
+# نبع على Render: خدمة واحدة للـAPI والواجهة، وعامل واحد، وقاعدة PostGIS مُدارة.
+# كل شيء في فرانكفورت. لا نشر تلقائي من هذا الملف: هذا وصف، وليس إنشاء حساب.
+#
+# ملاحظة PostGIS: أول سطر في backend/sql/schema.sql هو CREATE EXTENSION postgis،
+# وينفّذه app.migrate قبل أي جدول فيه عمود geometry. لا يوجد Alembic في هذا
+# المستودع؛ الترحيلات ملفات SQL مرقّمة يطبّقها المشغّل نفسه. فعلى قاعدة جديدة:
+#   preDeployCommand → python -m app.migrate → CREATE EXTENSION ثم الجداول.
+# لا تُنشأ هندسة قبل الامتداد، وهذا هو الترتيب الوحيد الذي يعمل.
+
+databases:
+  - name: nabaa-db
+    databaseName: nabaa
+    user: nabaa
+    region: frankfurt
+    postgresMajorVersion: "16"
+    # الخطة قرار فاتح: free تنتهي صلاحيتها بعد مدة، و basic-256mb تكلف شهريًا.
+    plan: basic-256mb
+
+services:
+  - type: web
+    name: nabaa-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    region: frankfurt
+    plan: starter
+    healthCheckPath: /healthz
+    # المخطط يُطبَّق قبل كل إصدار: قاعدة مخطّطها قديم لا تخدم إصدارًا جديدًا.
+    preDeployCommand: "python -m app.migrate"
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nabaa-db
+          property: connectionString
+      - key: NABAA_STORE
+        value: postgis
+      - key: NABAA_PACKAGE_DIR
+        value: /tmp/nabaa-packages
+      - key: NABAA_STATIC_DIR
+        value: /app/dist
+      - key: NABAA_ADMIN_TOKEN
+        generateValue: true
+      - key: NABAA_APP_KEY
+        generateValue: true
+      # المفتاح الخاص للتوقيع: يُلصق مرة واحدة كسرّ، ولا يُوَلَّد هنا ولا يدخل المستودع.
+      - key: NABAA_SIGNING_KEY
+        sync: false
+      - key: NABAA_TRUSTED_KEY_ID
+        sync: false
+
+  - type: worker
+    name: nabaa-worker
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    region: frankfurt
+    plan: starter
+    # نقطة دخول دائمة: الحلقة تعمل بلا وسائط وتستمر.
+    dockerCommand: python -m app.worker.loop
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nabaa-db
+          property: connectionString
+      - key: NABAA_STORE
+        value: postgis
+      - key: NABAA_PACKAGE_DIR
+        value: /tmp/nabaa-packages
+      - key: NABAA_SIGNING_KEY
+        sync: false
+      - key: NABAA_TRUSTED_KEY_ID
+        sync: false
