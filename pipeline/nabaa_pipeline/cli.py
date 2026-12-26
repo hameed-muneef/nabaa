@@ -66,7 +66,9 @@ def fetch_tile(tile: str, out_dir: str) -> str:
 
 def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
           west: float, south: float, east: float, north: float, width: int, height: int,
-          geology_path: str | None = None, wells_path: str | None = None) -> dict:
+          geology_path: str | None = None, wells_path: str | None = None,
+          public_dir: str | None = "public/packages",
+          built_at: str | None = None) -> dict:
     grid = read_hgt(dem_path, tile=tile)
     win = Window(west=west, south=south, east=east, north=north, width=width, height=height)
     elev = mean_elevation(grid, win)
@@ -85,7 +87,9 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
             well_count = len(json.load(handle).get("features", []))
     # الأولوية = 55% تضاريس + 45% جيولوجيا. القاعدة معلنة هنا وفي docs.
     potential = [int(round(0.55 * t + 0.45 * g)) for t, g in zip(terrain, geo.suitability)]
-    built_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    # built_at قابل للتثبيت: تشغيلان بنفس المدخلات ونفس built_at يجب أن يعطيا
+    # نفس التجزئة، وإلا لم يكن للتحقق من التجزئة معنى بين تشغيلين.
+    built_at = built_at or datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     source = SOURCE_LABEL.format(tile=tile)
     today = datetime.now(timezone.utc).date().isoformat()
 
@@ -174,6 +178,12 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, f"{region_id}.nabaa.json")
     checksum = write_package(package, path)
+    # نسخة التطبيق: التطبيق يقرأ من public/packages، فبلا هذه النسخة يبقى على
+    # حزمة قديمة بينما الخط يظن أنه بنى جديدة. النسخ جزء من البناء لا خطوة يدوية.
+    if public_dir and os.path.isdir(public_dir):
+        import shutil
+
+        shutil.copyfile(path, os.path.join(public_dir, os.path.basename(path)))
     stats = {
         "regionId": region_id,
         "path": path,
@@ -254,8 +264,23 @@ def main(argv: list[str] | None = None) -> int:
     build_cmd.add_argument("--north", type=float, default=15.50)
     build_cmd.add_argument("--width", type=int, default=200)
     build_cmd.add_argument("--height", type=int, default=200)
+    build_cmd.add_argument("--built-at", default=None,
+                           help="وقت البناء ISO، لتثبيت التجزئة بين تشغيلين")
+    build_cmd.add_argument("--public-dir", default="public/packages",
+                           help="نسخة التطبيق من الحزمة، تُنسخ بعد البناء إن وُجد المجلد")
     build_cmd.add_argument("--geology", default=None)
     build_cmd.add_argument("--wells", default=None)
+
+    publish_cmd = sub.add_parser("publish", help="يسجّل حزمة مبنية في سجل PostGIS")
+    publish_cmd.add_argument("--package", default=None, help="مسار ملف الحزمة نفسه")
+    publish_cmd.add_argument("--out", default="data/packages")
+    publish_cmd.add_argument("--region-id", default="ye-highlands-01")
+    publish_cmd.add_argument("--database-url", default=None, help="افتراضيًا DATABASE_URL")
+    publish_cmd.add_argument(
+        "--no-schema",
+        action="store_true",
+        help="لا تطبّق schema.sql والترحيلات قبل التسجيل",
+    )
 
     args = parser.parse_args(argv)
     if args.command == "fetch":
@@ -264,12 +289,24 @@ def main(argv: list[str] | None = None) -> int:
                           "bytes": os.path.getsize(path)}, ensure_ascii=False))
         return 0
 
+    if args.command == "publish":
+        from .publish import publish
+
+        path = args.package or os.path.join(args.out, f"{args.region_id}.nabaa.json")
+        if not os.path.exists(path):
+            raise SystemExit(f"ملف الحزمة غير موجود: {path}. شغّل build أولًا.")
+        result = publish(path, args.database_url, apply_schema=not args.no_schema)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
     dem = args.dem or os.path.join("data/dem", f"{args.tile}.hgt.gz")
     if not os.path.exists(dem):
         raise SystemExit(f"ملف الارتفاع غير موجود: {dem}. شغّل fetch أولًا.")
     stats = build(args.tile, dem, args.out, args.region_id, args.name_ar,
                   args.west, args.south, args.east, args.north, args.width, args.height,
-                  getattr(args, "geology", None), getattr(args, "wells", None))
+                  getattr(args, "geology", None), getattr(args, "wells", None),
+                  getattr(args, "public_dir", "public/packages"),
+                  getattr(args, "built_at", None))
     print(json.dumps(stats, ensure_ascii=False, indent=2))
     return 0
 

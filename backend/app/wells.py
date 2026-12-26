@@ -275,6 +275,21 @@ class FileStore:
                 "verified_wells": len(data["wells"])}
 
 
-def store() -> FileStore:
+def store_backend() -> str:
+    """أي متجر يعمل الآن: "postgis" أو "file". يُعلن في /healthz ولا يُخمَّن."""
+    return "postgis" if os.environ.get("NABAA_STORE", "file").strip().lower() == "postgis" else "file"
+
+
+def store() -> Any:
+    """المتجر الفعّال.
+
+    الافتراضي ملف JSON كي تعمل الاختبارات بلا قاعدة بيانات. وPostGIS يُطلب صراحةً
+    بـNABAA_STORE=postgis، لأن اختياره تلقائيًا بمجرد وجود DATABASE_URL يجعل
+    الاختبارات تكتب في قاعدة حقيقية بلا أن يقصد أحد.
+    """
+    if store_backend() == "postgis":
+        from .pgstore import PostgisStore
+
+        return PostgisStore()
     path = os.environ.get("NABAA_STAGING_FILE", os.path.join(settings.package_dir, "..", "staging.json"))
     return FileStore(os.path.abspath(path))

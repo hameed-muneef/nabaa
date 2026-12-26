@@ -2,6 +2,10 @@
 
 العامل يستدعي خط الإنتاج نفسه الذي يستدعيه المطوّر يدويًا،
 فلا يوجد مساران ينتجان حزمتين مختلفتين.
+
+الخطوتان: `fetch` ينزّل ملف الارتفاع إن لم يكن موجودًا، ثم `build` يبني الحزمة.
+الإنزال جزء من المهمة لا خطوة يدوية سابقة، وإلا وصلت مهمة إلى عامل بلا بيانات
+فماتت برسالة "ملف الارتفاع غير موجود".
 """
 
 from __future__ import annotations
@@ -11,8 +15,26 @@ import os
 import subprocess
 import sys
 from datetime import datetime, timezone
+from typing import Any
 
 from ..config import settings
+
+
+def _repo_root() -> str:
+    return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+
+
+def _run(args: list[str], timeout: int = 900) -> subprocess.CompletedProcess[str]:
+    root = _repo_root()
+    env = dict(os.environ, PYTHONPATH=os.path.join(root, "pipeline"))
+    return subprocess.run(
+        [sys.executable, "-m", "nabaa_pipeline.cli", *args],
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=root,
+        timeout=timeout,
+    )
 
 
 def derive_region(
@@ -25,11 +47,24 @@ def derive_region(
     name_ar: str,
     width: int = 200,
     height: int = 200,
-) -> dict:
+    fetch_dem: bool = True,
+    geology: str | None = None,
+) -> dict[str, Any]:
     """يشغّل خط الإنتاج في عملية منفصلة، لأن الاشتقاق يستهلك ذاكرة ووقتًا."""
-    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-    cmd = [
-        sys.executable, "-m", "nabaa_pipeline.cli", "build",
+    started = datetime.now(timezone.utc)
+    steps: list[dict[str, Any]] = []
+
+    if fetch_dem:
+        fetched = _run(["fetch", "--tile", tile, "--out", os.path.join(_repo_root(), "data", "dem")])
+        steps.append({"step": "fetch", "code": fetched.returncode,
+                      "out": (fetched.stdout or "").strip()[-400:]})
+        if fetched.returncode != 0:
+            return {"status": "failed", "regionId": region_id, "steps": steps,
+                    "error": (fetched.stderr or fetched.stdout)[-4000:],
+                    "seconds": (datetime.now(timezone.utc) - started).total_seconds()}
+
+    build_args = [
+        "build",
         "--tile", tile,
         "--out", settings.package_dir,
         "--region-id", region_id,
@@ -38,13 +73,19 @@ def derive_region(
         "--east", str(east), "--north", str(north),
         "--width", str(width), "--height", str(height),
     ]
-    env = dict(os.environ, PYTHONPATH=os.path.join(repo_root, "pipeline"))
-    started = datetime.now(timezone.utc)
-    result = subprocess.run(cmd, capture_output=True, text=True, env=env, cwd=repo_root)
-    finished = datetime.now(timezone.utc)
-    seconds = (finished - started).total_seconds()
-    if result.returncode != 0:
-        return {"status": "failed", "regionId": region_id,
-                "error": (result.stderr or result.stdout)[-4000:], "seconds": seconds}
-    return {"status": "done", "regionId": region_id,
-            "stats": json.loads(result.stdout), "seconds": seconds}
+    if geology:
+        # مصدر الليثولوجيا يُسمّى في المهمة صراحةً. لا سقوط صامت إلى مضلع منطقة
+        # أخرى: خريطة صخرية من نافذة مجاورة تبدو ناجحة وتكون خاطئة.
+        build_args += ["--geology", geology]
+    built = _run(build_args)
+    steps.append({"step": "build", "code": built.returncode})
+    seconds = (datetime.now(timezone.utc) - started).total_seconds()
+    if built.returncode != 0:
+        return {"status": "failed", "regionId": region_id, "steps": steps,
+                "error": (built.stderr or built.stdout)[-4000:], "seconds": seconds}
+    try:
+        stats = json.loads(built.stdout)
+    except json.JSONDecodeError:
+        stats = {"raw": built.stdout[-2000:]}
+    return {"status": "done", "regionId": region_id, "stats": stats,
+            "steps": steps, "seconds": seconds}

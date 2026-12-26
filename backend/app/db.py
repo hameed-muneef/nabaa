@@ -6,30 +6,10 @@ from typing import Any
 
 from .config import settings
 
-SCHEMA = """
-CREATE EXTENSION IF NOT EXISTS postgis;
+# المخطط الوحيد هو backend/sql/schema.sql مع ترحيلاته، ويطبّقه pgschema.
+# كان هنا مخطط ثانٍ بأسماء مختلفة (region_package بدل region_pack) ولا ينفّذه
+# أحد، فكان أوضح حذفه من إبقائه مخططان يفترقان.
 
-CREATE TABLE IF NOT EXISTS region_package (
-    region_id       text PRIMARY KEY,
-    region_name_ar  text NOT NULL,
-    system          text NOT NULL,
-    package_version text NOT NULL,
-    checksum        text NOT NULL,
-    bytes           bigint NOT NULL,
-    built_at        timestamptz NOT NULL,
-    bbox            geometry(Polygon, 4326) NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS derive_job (
-    id          bigserial PRIMARY KEY,
-    region_id   text NOT NULL,
-    status      text NOT NULL DEFAULT 'queued',
-    created_at  timestamptz NOT NULL DEFAULT now(),
-    started_at  timestamptz,
-    finished_at timestamptz,
-    error       text
-);
-"""
 
 
 def connect() -> Any | None:

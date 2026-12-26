@@ -39,10 +39,11 @@ services:
     environment:
       DATABASE_URL: postgresql://nabaa:nabaa@db:5432/nabaa
       NABAA_PACKAGE_DIR: /srv/nabaa/data/packages
-    command: ["python", "-c", "import time; from app.worker.tasks import derive_region; print('worker ready'); time.sleep(1e9)"]
+    # حلقة حقيقية: تسحب من derive_job، تبني بخط الإنتاج، تسجّل في region_pack.
+    command: ["python", "-m", "app.worker.loop"]
     volumes:
       - ../data/packages:/srv/nabaa/data/packages
-      - ../data/dem:/srv/nabaa/data/dem:ro
+      - ../data/dem:/srv/nabaa/data/dem
     depends_on:
       db:
         condition: service_healthy

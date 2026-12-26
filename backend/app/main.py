@@ -14,7 +14,9 @@ from fastapi.responses import Response
 
 from . import db
 from .config import settings
+from . import registry as registry_module
 from . import wells as wells_module
+from .pgstore import BasinMissing
 from .repository import PackageNotFound, PackageRepository
 
 API_VERSION = "v1"
@@ -53,13 +55,78 @@ def repository() -> PackageRepository:
 @app.get("/healthz")
 def healthz() -> dict:
     repo = repository()
-    return {
+    body = {
         "status": "ok",
         "apiVersion": API_VERSION,
         "packages": len(repo.list()),
         "packageDir": repo.package_dir,
         "database": db.health(),
+        "store": wells_module.store_backend(),
     }
+    # الحالة تُقاس لا تُدّعى: عدد المساهمات والآبار يأتي من المتجر الفعّال.
+    try:
+        body["wells"] = wells_module.store().counts()
+    except Exception as error:  # noqa: BLE001 - العطل نفسه هو المعلومة
+        body["wells"] = {"error": str(error)}
+    try:
+        body["registry"] = {
+            "configured": settings.database_url is not None,
+            "regions": [
+                {"regionId": row["regionId"], "packageVersion": row["packageVersion"],
+                 "checksum": row["checksum"], "calibrationStatus": row["calibrationStatus"]}
+                for row in registry().list()
+            ],
+        }
+    except Exception as error:  # noqa: BLE001
+        body["registry"] = {"configured": settings.database_url is not None, "error": str(error)}
+    return body
+
+
+def registry() -> registry_module.PostgisRegistry:
+    """سجل الحزم في PostGIS. بلا DATABASE_URL لا سجل، وهذا يُقال بـ503 لا يُتجاهل."""
+    if not settings.database_url:
+        raise HTTPException(
+            status_code=503,
+            detail="سجل الحزم غير مهيأ: لم يُضبط DATABASE_URL.",
+        )
+    return registry_module.PostgisRegistry()
+
+
+@app.get("/api/v1/regions")
+def list_regions() -> dict:
+    """المناطق المسجّلة في PostGIS: ما نُشر فعلًا، لا ما على القرص فقط."""
+    rows = registry().list()
+    return {"count": len(rows), "regions": rows}
+
+
+@app.get("/api/v1/regions/{region_id}")
+def get_region(region_id: str) -> dict:
+    row = registry().current(region_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"لا منطقة مسجّلة بالمعرّف {region_id}")
+    return row
+
+
+@app.post("/api/v1/admin/packages/{region_id}/register")
+def register_package(region_id: str, x_admin_token: str | None = Header(default=None)) -> dict:
+    """يسجّل حزمة مبنية على القرص في السجل. النشر نفسه يفعله خط الإنتاج.
+
+    هذه نقطة إدارية مساعدة: من يبني الحزمة على خادم آخر يحتاج طريقًا ليسجلها،
+    ولا يفتح psql.
+    """
+    expected = os.environ.get("NABAA_ADMIN_TOKEN")
+    if not expected:
+        raise HTTPException(status_code=503, detail="التسجيل معطَّل: لم يُضبط NABAA_ADMIN_TOKEN.")
+    if x_admin_token != expected:
+        raise HTTPException(status_code=403, detail="رمز إداري غير صحيح")
+    try:
+        entry = repository().get(region_id)
+    except PackageNotFound:
+        raise HTTPException(status_code=404, detail=f"لا حزمة بالمعرّف {region_id}")
+    try:
+        return registry().register(entry.file)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
 
 
 @app.get("/api/v1/packages")
@@ -213,34 +280,41 @@ def wells_nearby(lat: float, lon: float, radius_km: float = 5.0, limit: int = 20
     يقول ما تقوله السجلات المحلية ولا يستنتج عمقًا.
     """
     radius_m = max(0.0, min(radius_km, 50.0)) * 1000
-    rows = []
-    for contribution in wells_module.store().all():
-        # السجل المرفوض ليس بئرًا نعرضه على الخريطة: يبقى في شاشة المراجعة، لا في الطبقة.
-        if contribution.status == "rejected":
-            continue
-        distance = _metres(lat, lon, contribution.lat, contribution.lon)
-        if distance > radius_m:
-            continue
-        rows.append(
-            {
-                "id": contribution.id,
-                "lat": contribution.lat,
-                "lon": contribution.lon,
-                "outcome": contribution.claimed_outcome,
-                "depth_m": contribution.depth_m,
-                "drilled_on": contribution.drilled_on,
-                "elevation_m": contribution.elevation_m,
-                "source": contribution.source,
-                "coordinate_type": contribution.coordinate_type,
-                "status": contribution.status,
-                "distance_m": round(distance, 1),
-            }
-        )
-    rows.sort(key=lambda row: row["distance_m"])
+    store = wells_module.store()
+    limit_n = max(1, min(limit, 50))
+    # PostGIS يحسب المسافة على الكرة بـST_DWithin؛ متجر الملفات يحسبها في بايثون.
+    if hasattr(store, "nearby"):
+        rows = store.nearby(lat, lon, radius_m, limit_n)
+    else:
+        rows = []
+        for contribution in store.all():
+            # السجل المرفوض ليس بئرًا نعرضه على الخريطة: يبقى في شاشة المراجعة، لا في الطبقة.
+            if contribution.status == "rejected":
+                continue
+            distance = _metres(lat, lon, contribution.lat, contribution.lon)
+            if distance > radius_m:
+                continue
+            rows.append(
+                {
+                    "id": contribution.id,
+                    "lat": contribution.lat,
+                    "lon": contribution.lon,
+                    "outcome": contribution.claimed_outcome,
+                    "depth_m": contribution.depth_m,
+                    "drilled_on": contribution.drilled_on,
+                    "elevation_m": contribution.elevation_m,
+                    "source": contribution.source,
+                    "coordinate_type": contribution.coordinate_type,
+                    "status": contribution.status,
+                    "distance_m": round(distance, 1),
+                }
+            )
+        rows.sort(key=lambda row: row["distance_m"])
+        rows = rows[:limit_n]
     return {
         "radius_km": radius_km,
         "count": len(rows),
-        "records": rows[: max(1, min(limit, 50))],
+        "records": rows,
         "note": "سجلات ميدانية غير مراجعة حتى تُراجع. تُعرض كما هي، ولا تُستخدم لحساب أي درجة.",
     }
 
@@ -251,7 +325,10 @@ def contribute(payload: ContributionIn) -> dict:
         raise HTTPException(status_code=422, detail="نتيجة غير معروفة")
     if payload.coordinate_type not in wells_module.COORDINATE_TYPES:
         raise HTTPException(status_code=422, detail="نوع إسناد الإحداثيات غير معروف")
-    contribution = wells_module.store().add(payload.model_dump())
+    try:
+        contribution = wells_module.store().add(payload.model_dump())
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     return {
         "id": contribution.id,
         "status": contribution.status,
@@ -281,10 +358,15 @@ def verify_well(
             detail="التحقق يحتاج درجة إثبات: witnessed أو documented، لا claim",
         )
     parsed = _parse_corrections(payload.corrections)
-    result = wells_module.store().verify(
-        contribution_id, payload.reviewer, payload.outcome, payload.verification, payload.note,
-        corrections=parsed,
-    )
+    try:
+        result = wells_module.store().verify(
+            contribution_id, payload.reviewer, payload.outcome, payload.verification, payload.note,
+            corrections=parsed,
+        )
+    except BasinMissing as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     if result is None:
         raise HTTPException(status_code=404, detail="لا مساهمة بهذا المعرّف")
     contribution, well_id = result
@@ -401,3 +483,89 @@ def packs_latest(basin: str) -> dict:
     manifest["available"] = os.path.exists(package_path)
     manifest["download_url"] = f"/api/v1/packages/{basin}/download"
     return manifest
+
+
+# ---------------------------------------------------------------------------
+# طابور الاشتقاق: الطلب يضع صفًا ويعيد معرّفه، والعامل يبني ويسجّل.
+# ---------------------------------------------------------------------------
+class DeriveIn(BaseModel):
+    """طلب بناء حزمة لمنطقة. لا شيء ثقيل هنا: هذا وصف المهمة فقط."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    region_id: str = Field(min_length=1, max_length=64)
+    name_ar: str | None = None
+    tile: str = Field(default="N15E044", pattern=r"^[NS]\d{2}[EW]\d{3}$")
+    west: float = Field(ge=-180, le=180)
+    south: float = Field(ge=-90, le=90)
+    east: float = Field(ge=-180, le=180)
+    north: float = Field(ge=-90, le=90)
+    width: int = Field(default=200, ge=8, le=600)
+    height: int = Field(default=200, ge=8, le=600)
+    fetch_dem: bool = True
+    geology: str | None = Field(default=None, description="مسار GeoJSON لليثولوجيا، نسبيًا لجذر المستودع")
+
+
+@app.post("/api/v1/admin/derive", status_code=202)
+def queue_derive(payload: DeriveIn, x_admin_token: str | None = Header(default=None)) -> dict:
+    """يضع مهمة بناء في الطابور. المعالجة في العامل لا في هذا الطلب."""
+    expected = os.environ.get("NABAA_ADMIN_TOKEN")
+    if not expected:
+        raise HTTPException(status_code=503, detail="الاشتقاق معطَّل: لم يُضبط NABAA_ADMIN_TOKEN.")
+    if x_admin_token != expected:
+        raise HTTPException(status_code=403, detail="رمز إداري غير صحيح")
+    if payload.west >= payload.east or payload.south >= payload.north:
+        raise HTTPException(status_code=422, detail="النافذة غير صالحة: غرب < شرق وجنوب < شمال.")
+    conn = db.connect()
+    if conn is None:
+        raise HTTPException(status_code=503, detail="الطابور يحتاج DATABASE_URL.")
+    params = {
+        "tile": payload.tile,
+        "west": payload.west,
+        "south": payload.south,
+        "east": payload.east,
+        "north": payload.north,
+        "width": payload.width,
+        "height": payload.height,
+        "fetchDem": payload.fetch_dem,
+        "nameAr": payload.name_ar or payload.region_id,
+        "geology": payload.geology,
+    }
+    with conn, conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO derive_job (region_id, params) VALUES (%s, %s::jsonb) RETURNING id",
+            (payload.region_id, json.dumps(params, ensure_ascii=False)),
+        )
+        job_id = cur.fetchone()[0]
+    return {
+        "jobId": job_id,
+        "status": "queued",
+        "regionId": payload.region_id,
+        "poll": f"/api/v1/derive/{job_id}",
+    }
+
+
+@app.get("/api/v1/derive/{job_id}")
+def derive_status(job_id: int) -> dict:
+    conn = db.connect()
+    if conn is None:
+        raise HTTPException(status_code=503, detail="الطابور يحتاج DATABASE_URL.")
+    with conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, region_id, status, created_at, started_at, finished_at,
+                   error, result, package_checksum, attempts
+            FROM derive_job WHERE id = %s
+            """,
+            (job_id,),
+        )
+        row = cur.fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"لا مهمة بالمعرّف {job_id}")
+    keys = ("id", "regionId", "status", "createdAt", "startedAt", "finishedAt",
+            "error", "result", "packageChecksum", "attempts")
+    body = dict(zip(keys, row))
+    for key in ("createdAt", "startedAt", "finishedAt"):
+        value = body.get(key)
+        body[key] = value.isoformat() if hasattr(value, "isoformat") else value
+    return body
