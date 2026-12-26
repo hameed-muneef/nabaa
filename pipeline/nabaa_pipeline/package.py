@@ -58,6 +58,74 @@ def checksum_of(payload: dict[str, Any]) -> str:
     return hashlib.sha256(serialize(payload).encode("utf-8")).hexdigest()
 
 
+# تفاوت مسموح بين الشبكة وحدودها، بالدرجات. أضيق من أي خلية بأربع مرات تقريبًا،
+# وواسع بما يكفي لخطأ التمثيل العائم في ضرب بسيط.
+GRID_TOLERANCE_DEG = 1e-6
+
+
+def grid_bbox(west: float, south: float, cell_size_deg: float,
+              width: int, height: int) -> dict[str, float]:
+    """حدود الشبكة كما كُتبت فعلًا، لا كما طُلبت.
+
+    الحزمة التي تُقصّ إلى خلايا كاملة يجب أن تُعلن الحدود الباقية بعد القص. إعلان
+    الحد المطلوب يعني ادّعاء أرض لا تحملها الحزمة: 125 مترًا في حزمة عمران.
+    """
+    # التقريب إلى 9 منازل (نحو 0.1 مم): يمنع ضجيج الفاصلة العائمة من الدخول في
+    # الحدود ومنها في التجزئة، فتشغيلان بنفس المدخلات يعطيان نفس البايتات.
+    return {
+        "west": round(west, 9),
+        "south": round(south, 9),
+        "east": round(west + width * cell_size_deg, 9),
+        "north": round(south + height * cell_size_deg, 9),
+    }
+
+
+def grid_consistency_errors(payload: dict[str, Any]) -> list[str]:
+    """الشبكة وحدودها ونطاق العمل: هل تتفق في الخلايا، لا في النية.
+
+    خطأ هنا يعني حزمة تدّعي أرضًا لا تحملها، أو تحمل صفًا لا تعلنه. لا يُصحَّح
+    بتحذير: الحزمة تُرفض، لأن ما يقرأها يثق بحدودها.
+    """
+    errors: list[str] = []
+    grid = payload.get("grid") or {}
+    bbox = payload.get("bbox") or {}
+    width = grid.get("width") or 0
+    height = grid.get("height") or 0
+    cell = grid.get("cellSizeDeg") or 0
+    if width <= 0 or height <= 0 or cell <= 0:
+        return ["شبكة الحزمة غير صالحة."]
+
+    def cells(span: float) -> float:
+        return span / cell
+
+    dx = (bbox.get("east", 0) - bbox.get("west", 0))
+    dy = (bbox.get("north", 0) - bbox.get("south", 0))
+    if abs(width * cell - dx) > GRID_TOLERANCE_DEG:
+        errors.append(
+            f"عرض الشبكة لا يطابق حدودها: {width} خلية × {cell} = {width * cell:.9f}°، "
+            f"والحدود تعلن {dx:.9f}° (فرق {abs(width * cell - dx) * 111320:.0f} م). "
+            "أما تُقصّ الحدود إلى الخلايا الباقية، أو تُضاف الأعمدة الناقصة."
+        )
+    if abs(height * cell - dy) > GRID_TOLERANCE_DEG:
+        errors.append(
+            f"ارتفاع الشبكة لا يطابق حدودها: {height} صفًا × {cell} = {height * cell:.9f}°، "
+            f"والحدود تعلن {dy:.9f}° (فرق {abs(height * cell - dy) * 111320:.0f} م، "
+            f"{cells(dy):.3f} خلية). أما يُقصّ الحد إلى الصفوف الباقية، أو يُضاف الصف الناقص."
+        )
+
+    coverage = payload.get("coverage")
+    if coverage is not None:
+        for axis, count in (("العرض", width), ("الارتفاع", height)):
+            span = (coverage.get("east", 0) - coverage.get("west", 0)) if axis == "العرض" \
+                else (coverage.get("north", 0) - coverage.get("south", 0))
+            if abs(count * cell - span) > GRID_TOLERANCE_DEG:
+                errors.append(
+                    f"نطاق العمل لا يطابق الشبكة في {axis}: {count} خلية × {cell} = "
+                    f"{count * cell:.9f}°، والنطاق يعلن {span:.9f}°."
+                )
+    return errors
+
+
 # حقول اختيارية: غيابها لا يفسد الحزمة، وحضورها يأخذ موضعه في الترتيب نفسه.
 OPTIONAL_KEYS = ("coverage", "wellsReference", "calibrationContext", "samplingHistory", "validation")
 
@@ -127,6 +195,8 @@ def validate_package(package: dict[str, Any]) -> list[str]:
     baseline = payload.get("wellBaseline") or {}
     if not isinstance(baseline.get("count"), int) or baseline.get("count") < 0:
         errors.append("سجل الآبار غير صالح.")
+    errors.extend(grid_consistency_errors(payload))
+
     coverage = payload.get("coverage")
     if coverage is not None:
         bbox = payload.get("bbox") or {}

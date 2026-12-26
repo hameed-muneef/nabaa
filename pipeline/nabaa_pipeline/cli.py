@@ -23,7 +23,13 @@ from .derive import (
 )
 from .geology import GLIM_LEVEL1, load_geojson, rasterize
 from .hgt import read_hgt
-from .package import PERMIT_NOTICE, build_package, validate_package, write_package
+from .package import (
+    PERMIT_NOTICE,
+    build_package,
+    grid_bbox,
+    validate_package,
+    write_package,
+)
 
 SKADI = "https://s3.amazonaws.com/elevation-tiles-prod/skadi/{band}/{tile}.hgt.gz"
 SOURCE_LABEL = (
@@ -71,7 +77,24 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
           built_at: str | None = None,
           package_version: str | None = None) -> dict:
     grid = read_hgt(dem_path, tile=tile)
-    win = Window(west=west, south=south, east=east, north=north, width=width, height=height)
+    # الخلية تُشتق من العرض، والصفوف تُقصّ إلى ما تقسمه الخلية قسمة تامة.
+    # الحزمة لا تعلن أرضًا لم تُقرأ: إن بقي كسر صف، يسقط الصف ويُعلن الحد الباقي.
+    cell = (east - west) / width
+    rows = int((north - south) / cell + 1e-9)
+    if rows < 1:
+        raise SystemExit(
+            f"النافذة أضيق من خلية واحدة: {north - south}° على خلية {cell}°. وسّع النافذة أو صغّر العرض."
+        )
+    if rows != height:
+        print(
+            f"تنبيه: الارتفاع المطلوب {height} صفًا لا يقسم النافذة قسمة تامة على خلية "
+            f"{cell:.10f}°؛ يُكتب {rows} صفًا ويُعلن الحد المقصوص.",
+            file=sys.stderr,
+        )
+    win = Window(west=west, south=south, east=east, north=south + rows * cell,
+                 width=width, height=rows)
+    width, height, north = win.width, win.height, win.north
+    bbox = grid_bbox(win.west, win.south, win.cell_size_deg, width, height)
     elev = mean_elevation(grid, win)
     slope = slope_degrees(elev, win)
     relief = local_relief(elev, win)
@@ -100,7 +123,7 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
         "regionId": region_id,
         "regionNameAr": name_ar,
         "system": "volcanic-highlands",
-        "bbox": {"west": west, "south": south, "east": east, "north": north},
+        "bbox": bbox,
         "grid": {"width": width, "height": height, "cellSizeDeg": win.cell_size_deg},
         "layers": [
             {

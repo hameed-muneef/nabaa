@@ -109,3 +109,62 @@ def test_package_validation_rejects_tampered_payload(tmp_path):
     package["payload"]["regionNameAr"] = "اسم آخر"
     errors = validate_package(package)
     assert any("التجزئة" in error for error in errors)
+
+
+# ---------------------------------------------------------------------------
+# حارس الشبكة: الحزمة لا تدّعي أرضًا لا تحملها.
+# ---------------------------------------------------------------------------
+def _grid_payload(width, height, cell, bbox, coverage=None):
+    payload = {
+        "schemaVersion": 1,
+        "packageVersion": "test",
+        "regionId": "test-region",
+        "regionNameAr": "منطقة اختبار",
+        "system": "volcanic-highlands",
+        "bbox": bbox,
+        "grid": {"width": width, "height": height, "cellSizeDeg": cell},
+        "layers": [
+            {"key": "potential", "labelAr": "أ", "kind": "potential",
+             "source": "اختبار", "sourceDate": "2026-12-26", "values": [1] * (width * height)},
+            {"key": "mask", "labelAr": "ب", "kind": "mask",
+             "source": "اختبار", "sourceDate": "2026-12-26", "values": [0] * (width * height)},
+        ],
+        "weights": [],
+        "wellBaseline": {"count": 0, "source": "لا شيء"},
+        "calibration": {"calibrated": False, "sampleSize": 0},
+        "subsidence": {"sourceAr": "—", "periodAr": "—",
+                       "maxRateCmPerYear": 0, "severeThresholdCmPerYear": 2},
+        "permitNotice": {"textAr": "—", "maxUnlicensedDepthM": 60, "oneTimeDeepeningM": 20},
+        "sample": False,
+        "builtAt": "2026-12-26T00:00:00Z",
+    }
+    if coverage is not None:
+        payload["coverage"] = coverage
+    return payload
+
+
+def test_grid_matching_bbox_passes():
+    payload = _grid_payload(10, 8, 0.001, {"west": 44.0, "south": 15.0, "east": 44.010, "north": 15.008})
+    assert validate_package(build_package(payload)) == []
+
+
+def test_grid_shorter_than_bbox_is_rejected():
+    """الصف الناقص: 8 صفوف تعلن 8.5 خلية. هذه حزمة عمران بالضبط."""
+    cell = 0.0014981273408239647
+    bbox = {"west": 43.75, "south": 15.65, "east": 43.75 + 233 * cell,
+            "north": 15.65 + 232.75 * cell}
+    payload = _grid_payload(233, 232, cell, bbox)
+    errors = validate_package(build_package(payload))
+    assert any("ارتفاع الشبكة" in error and "خلية" in error for error in errors)
+
+
+def test_grid_wider_than_bbox_is_rejected():
+    payload = _grid_payload(10, 10, 0.001, {"west": 44.0, "south": 15.0, "east": 44.0095, "north": 15.010})
+    assert any("عرض الشبكة" in error for error in validate_package(build_package(payload)))
+
+
+def test_coverage_must_match_the_grid():
+    bbox = {"west": 44.0, "south": 15.0, "east": 44.010, "north": 15.010}
+    coverage = {"west": 44.0, "south": 15.0, "east": 44.010, "north": 15.0105}
+    payload = _grid_payload(10, 10, 0.001, bbox, coverage)
+    assert any("نطاق العمل" in error for error in validate_package(build_package(payload)))
