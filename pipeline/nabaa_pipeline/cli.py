@@ -68,7 +68,8 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
           west: float, south: float, east: float, north: float, width: int, height: int,
           geology_path: str | None = None, wells_path: str | None = None,
           public_dir: str | None = "public/packages",
-          built_at: str | None = None) -> dict:
+          built_at: str | None = None,
+          package_version: str | None = None) -> dict:
     grid = read_hgt(dem_path, tile=tile)
     win = Window(west=west, south=south, east=east, north=north, width=width, height=height)
     elev = mean_elevation(grid, win)
@@ -95,7 +96,7 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
 
     payload = {
         "schemaVersion": 1,
-        "packageVersion": f"{today}-srtm",
+        "packageVersion": package_version or f"{today}-srtm",
         "regionId": region_id,
         "regionNameAr": name_ar,
         "system": "volcanic-highlands",
@@ -264,6 +265,8 @@ def main(argv: list[str] | None = None) -> int:
     build_cmd.add_argument("--north", type=float, default=15.50)
     build_cmd.add_argument("--width", type=int, default=200)
     build_cmd.add_argument("--height", type=int, default=200)
+    build_cmd.add_argument("--package-version", default=None,
+                           help="إصدار الحزمة الصريح، افتراضيًا <التاريخ>-srtm")
     build_cmd.add_argument("--built-at", default=None,
                            help="وقت البناء ISO، لتثبيت التجزئة بين تشغيلين")
     build_cmd.add_argument("--public-dir", default="public/packages",
@@ -306,7 +309,8 @@ def main(argv: list[str] | None = None) -> int:
                   args.west, args.south, args.east, args.north, args.width, args.height,
                   getattr(args, "geology", None), getattr(args, "wells", None),
                   getattr(args, "public_dir", "public/packages"),
-                  getattr(args, "built_at", None))
+                  getattr(args, "built_at", None),
+                  getattr(args, "package_version", None))
     print(json.dumps(stats, ensure_ascii=False, indent=2))
     return 0
 

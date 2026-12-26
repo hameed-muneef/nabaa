@@ -24,7 +24,7 @@ def _repo_root() -> str:
     return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
 
-def _run(args: list[str], timeout: int = 900) -> subprocess.CompletedProcess[str]:
+def _run(args: list[str], timeout: float = 900) -> subprocess.CompletedProcess[str]:
     root = _repo_root()
     env = dict(os.environ, PYTHONPATH=os.path.join(root, "pipeline"))
     return subprocess.run(
@@ -49,13 +49,19 @@ def derive_region(
     height: int = 200,
     fetch_dem: bool = True,
     geology: str | None = None,
+    timeout_seconds: int = 900,
 ) -> dict[str, Any]:
     """يشغّل خط الإنتاج في عملية منفصلة، لأن الاشتقاق يستهلك ذاكرة ووقتًا."""
     started = datetime.now(timezone.utc)
     steps: list[dict[str, Any]] = []
+    # المهلة موزّعة على الخطوتين، فلا تنزيل يأكل مهلة البناء كلها.
+
 
     if fetch_dem:
-        fetched = _run(["fetch", "--tile", tile, "--out", os.path.join(_repo_root(), "data", "dem")])
+        fetched = _run(
+            ["fetch", "--tile", tile, "--out", os.path.join(_repo_root(), "data", "dem")],
+            timeout=timeout_seconds / 2,
+        )
         steps.append({"step": "fetch", "code": fetched.returncode,
                       "out": (fetched.stdout or "").strip()[-400:]})
         if fetched.returncode != 0:
@@ -77,7 +83,7 @@ def derive_region(
         # مصدر الليثولوجيا يُسمّى في المهمة صراحةً. لا سقوط صامت إلى مضلع منطقة
         # أخرى: خريطة صخرية من نافذة مجاورة تبدو ناجحة وتكون خاطئة.
         build_args += ["--geology", geology]
-    built = _run(build_args)
+    built = _run(build_args, timeout=timeout_seconds / 2)
     steps.append({"step": "build", "code": built.returncode})
     seconds = (datetime.now(timezone.utc) - started).total_seconds()
     if built.returncode != 0:

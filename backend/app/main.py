@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import os
 
-from fastapi import FastAPI, Header, HTTPException
+import hmac
+
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import Any
 
@@ -48,6 +50,29 @@ app.add_middleware(
 
 
 
+def require_app_key(x_app_key: str | None = Header(default=None)) -> None:
+    """مفتاح التطبيق على المساهمة العامة.
+
+    المساهمة العامة كانت مفتوحة: أي أحد يستطيع كتابة صفوف في منطقة الاستقبال على
+    خدمة منشورة. المفتاح هنا هو مفتاح التطبيق (سرّ واحد يُثبَّت في التطبيق وفي
+    الخدمة)، لا حساب مستخدم: لا تسجيل، ولا كلمات سر، ولا نظام حسابات.
+
+    في وضع PostGIS (النشر) المفتاح إلزامي وإن غاب فالمساهمة معطَّلة 503، لأن
+    الافتراضي المفتوح على خدمة منشورة ليس خيارًا. في وضع الملفات (تطوير واختبار
+    بلا قاعدة) تبقى مفتوحة، ويعلن /healthz ذلك بصراحة.
+    """
+    expected = os.environ.get("NABAA_APP_KEY")
+    if not expected:
+        if settings.database_url:
+            raise HTTPException(
+                status_code=503,
+                detail="المساهمة معطَّلة: لم يُضبط NABAA_APP_KEY على الخدمة.",
+            )
+        return
+    if not x_app_key or not hmac.compare_digest(x_app_key, expected):
+        raise HTTPException(status_code=403, detail="مفتاح التطبيق غير صحيح")
+
+
 def repository() -> PackageRepository:
     return PackageRepository(settings.package_dir, settings.max_package_bytes)
 
@@ -62,6 +87,7 @@ def healthz() -> dict:
         "packageDir": repo.package_dir,
         "database": db.health(),
         "store": wells_module.store_backend(),
+        "contributeAuth": "app-key" if os.environ.get("NABAA_APP_KEY") else "open-dev",
     }
     # الحالة تُقاس لا تُدّعى: عدد المساهمات والآبار يأتي من المتجر الفعّال.
     try:
@@ -73,8 +99,10 @@ def healthz() -> dict:
             "configured": settings.database_url is not None,
             "regions": [
                 {"regionId": row["regionId"], "packageVersion": row["packageVersion"],
-                 "checksum": row["checksum"], "calibrationStatus": row["calibrationStatus"]}
+                 "checksum": row["checksum"], "calibrationStatus": row["calibrationStatus"],
+                 "signerKeyId": row.get("signerKeyId")}
                 for row in registry().list()
+                if row["isCurrent"]
             ],
         }
     except Exception as error:  # noqa: BLE001
@@ -105,6 +133,86 @@ def get_region(region_id: str) -> dict:
     if row is None:
         raise HTTPException(status_code=404, detail=f"لا منطقة مسجّلة بالمعرّف {region_id}")
     return row
+
+
+@app.get("/api/v1/regions/{region_id}/packages")
+def region_versions(region_id: str) -> dict:
+    """كل إصدارات منطقة، الأحدث أولًا، والحالية معلَّمة.
+
+    الحزمة المنشورة منتج مؤرَّخ: النسخة القديمة تبقى قابلة للتحميل والتحقق،
+    وليست صفًا استُبدل وضاع.
+    """
+    rows = registry().versions(region_id)
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"لا نسخة مسجّلة للمنطقة {region_id}")
+    return {
+        "regionId": region_id,
+        "count": len(rows),
+        "current": next((row["id"] for row in rows if row["isCurrent"]), None),
+        "versions": [
+            {
+                "id": row["id"],
+                "packageVersion": row["packageVersion"],
+                "builtAt": row["builtAt"],
+                "registeredAt": row["registeredAt"],
+                "supersededAt": row["supersededAt"],
+                "isCurrent": row["isCurrent"],
+                "checksum": row["checksum"],
+                "bytes": row["bytes"],
+                "signerKeyId": row["signerKeyId"],
+                "calibrationStatus": row["calibrationStatus"],
+            }
+            for row in rows
+        ],
+    }
+
+
+@app.get("/api/v1/regions/{region_id}/packages/{selector}/download")
+def download_version(region_id: str, selector: str) -> Response:
+    """ملف نسخة بعينها: بالمعرّف أو برقم الإصدار أو بتاريخ البناء.
+
+    التحقق قبل الإرسال: تجزئة الملف وتوقيعه. ما لا يطابق ما نُشر لا يُرسل.
+    """
+    record = registry().resolve(region_id, selector)
+    check = registry().verify_record(record)
+    if not check.get("ok"):
+        raise HTTPException(
+            status_code=409,
+            detail=f"الحزمة لا تطابق ما نُشر: {check.get('reason')}",
+        )
+    body = registry().package_bytes(record)
+    if body is None:
+        raise HTTPException(status_code=409, detail="بايتات الحزمة غير موجودة لا في الملف ولا في الصف.")
+    return Response(
+        content=body,
+        media_type="application/json",
+        headers={
+            "ETag": f'"{record["checksum"]}"',
+            "X-Nabaa-Checksum": record["checksum"],
+            "X-Nabaa-Signature": record["signature"] or "",
+            "X-Nabaa-Signer": record["signerKeyId"] or "",
+            "X-Nabaa-Version": record["packageVersion"],
+            "Cache-Control": "public, max-age=31536000, immutable",
+            "Content-Disposition": f'attachment; filename="{region_id}-{record["packageVersion"]}.nabaa.json"',
+        },
+    )
+
+
+@app.get("/api/v1/signing-key")
+def signing_key() -> dict:
+    """المفتاح العام الذي تُتحقق به الحزم. السر لا يخرج، والعام يُنشر."""
+    from . import signing
+
+    try:
+        signer = signing.signer_from_env()
+    except signing.SigningKeyMissing as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    return {
+        "algorithm": "ed25519",
+        "keyId": signer.key_id,
+        "publicKey": signing.public_key_b64(signer),
+        "signedOver": "sha256 hex of the package payload, ascii",
+    }
 
 
 @app.post("/api/v1/admin/packages/{region_id}/register")
@@ -320,7 +428,7 @@ def wells_nearby(lat: float, lon: float, radius_km: float = 5.0, limit: int = 20
 
 
 @app.post("/api/v1/wells/contribute", status_code=201)
-def contribute(payload: ContributionIn) -> dict:
+def contribute(payload: ContributionIn, _: None = Depends(require_app_key)) -> dict:
     if payload.claimed_outcome not in wells_module.OUTCOMES:
         raise HTTPException(status_code=422, detail="نتيجة غير معروفة")
     if payload.coordinate_type not in wells_module.COORDINATE_TYPES:
@@ -569,3 +677,15 @@ def derive_status(job_id: int) -> dict:
         value = body.get(key)
         body[key] = value.isoformat() if hasattr(value, "isoformat") else value
     return body
+
+
+# ---------------------------------------------------------------------------
+# الواجهة المبنية تُخدم من نفس الأصل: لا CORS ولا نطاق ثانٍ.
+# التطبيق يستخدم hash routing، فلا يحتاج الخادم إلى rewrite لمسارات عميقة:
+# كل ما يطلبه المتصفح هو / والأصول و/packages/*.
+# ---------------------------------------------------------------------------
+_static_dir = os.environ.get("NABAA_STATIC_DIR", os.path.join(os.path.dirname(__file__), "..", "..", "dist"))
+if os.path.isdir(_static_dir):
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/", StaticFiles(directory=_static_dir, html=True), name="web")
