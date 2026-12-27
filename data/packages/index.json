@@ -2,14 +2,97 @@
   "schemaVersion": 1,
   "packages": [
     {
+      "regionId": "amran-west-01",
+      "regionNameAr": "غرب حوض عمران — من SRTM وGLiM",
+      "system": "volcanic-highlands",
+      "packageVersion": "2026-12-26-srtm",
+      "file": "amran-west-01.nabaa.json",
+      "bytes": 523376,
+      "checksum": "ab9e6e473cb6059c1d404147ab83a12fa314527ac9e432f115aaf5ce321ab203",
+      "builtAt": "2026-12-26T01:40:01Z",
+      "sample": false,
+      "bbox": {
+        "west": 43.72,
+        "south": 15.7,
+        "east": 43.92,
+        "north": 15.9
+      },
+      "grid": {
+        "width": 180,
+        "height": 180,
+        "cellSizeDeg": 0.001111111111111127
+      },
+      "layers": [
+        {
+          "key": "potential",
+          "labelAr": "أولوية الموضع من التضاريس",
+          "kind": "potential",
+          "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E043.hgt.gz",
+          "sourceDate": "2026-12-26",
+          "gaps": "الأولوية = 55% تضاريس + 45% ليثولوجيا GLiM. لا غلّة آبار ولا منسوب مسجّل، ولا طبقة هبوط رقمية، فالثقة تبقى «منخفضة» ولا تُقرأ كدرجة جدوى."
+        },
+        {
+          "key": "geology",
+          "labelAr": "ملاءمة الوحدة الصخرية (GLiM)",
+          "kind": "factor",
+          "source": "GLiM v1.0 — Hartmann & Moosdorf (2012), doi:10.1029/2012GC004370؛ مقياس 1:3,750,000، رخصة CC BY 3.0",
+          "sourceDate": "2012-09-12",
+          "gaps": "مقياس 1:3,750,000: المضلع يغطي كيلومترات، وخلية 111 م تأخذ صنف المضلع الذي يقع فيه مركزها. لا تفصل بين تكوينات متجاورة، ولا تعطي عمقًا ولا سماكة ولا تشققًا مقيسًا."
+        },
+        {
+          "key": "slope",
+          "labelAr": "الانحدار (درجة)",
+          "kind": "factor",
+          "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E043.hgt.gz",
+          "sourceDate": "2026-12-26",
+          "gaps": "متوسط انحدار الخلية من شبكة 1 ثانية قوسية، لا قياس ميداني."
+        },
+        {
+          "key": "relief",
+          "labelAr": "الفرق الارتفاعي المحلي (م)",
+          "kind": "factor",
+          "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E043.hgt.gz",
+          "sourceDate": "2026-12-26",
+          "gaps": "أعلى ناقص أدنى ارتفاع في نافذة 5×5 خلايا حول الخلية."
+        },
+        {
+          "key": "terrain-hazard",
+          "labelAr": "لا تحفر: انحدار شديد",
+          "kind": "mask",
+          "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E043.hgt.gz",
+          "sourceDate": "2026-12-26",
+          "gaps": "حجب تضاريسي فقط (انحدار ≥ 20°). لا يمثل هبوطًا أرضيًا ولا خطرًا جيولوجيًا."
+        }
+      ],
+      "stats": {
+        "elevationM": {
+          "min": 992,
+          "max": 2873,
+          "mean": 2111
+        },
+        "slopeDeg": {
+          "max": 50.5,
+          "mean": 13.7
+        },
+        "potential": {
+          "max": 76,
+          "mean": 41.6
+        },
+        "maskCells": {
+          "severe": 8375,
+          "warning": 8269
+        }
+      }
+    },
+    {
       "regionId": "ye-highlands-01",
       "regionNameAr": "مرتفعات صنعاء الغربية — تضاريس حقيقية",
       "system": "volcanic-highlands",
-      "packageVersion": "2026-12-25-srtm",
+      "packageVersion": "2026-12-26-rev2",
       "file": "ye-highlands-01.nabaa.json",
       "bytes": 600066,
-      "checksum": "42f2901e93f9f490b64ed03cc27896a8122f9349e8330136d1543be03857c534",
-      "builtAt": "2026-12-25T01:59:21Z",
+      "checksum": "f0a8dff616806edb2b43265c03ebc4e4fcba9aeb160d794cea7ae5559c416d8f",
+      "builtAt": "2026-12-26T02:00:00Z",
       "sample": false,
       "bbox": {
         "west": 44.1,
@@ -28,7 +111,7 @@
           "labelAr": "أولوية الموضع من التضاريس",
           "kind": "potential",
           "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E044.hgt.gz",
-          "sourceDate": "2026-12-25",
+          "sourceDate": "2026-12-26",
           "gaps": "الأولوية = 55% تضاريس + 45% ليثولوجيا GLiM. لا غلّة آبار ولا منسوب مسجّل، ولا طبقة هبوط رقمية، فالثقة تبقى «منخفضة» ولا تُقرأ كدرجة جدوى."
         },
         {
@@ -44,7 +127,7 @@
           "labelAr": "الانحدار (درجة)",
           "kind": "factor",
           "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E044.hgt.gz",
-          "sourceDate": "2026-12-25",
+          "sourceDate": "2026-12-26",
           "gaps": "متوسط انحدار الخلية من شبكة 1 ثانية قوسية، لا قياس ميداني."
         },
         {
@@ -52,7 +135,7 @@
           "labelAr": "الفرق الارتفاعي المحلي (م)",
           "kind": "factor",
           "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E044.hgt.gz",
-          "sourceDate": "2026-12-25",
+          "sourceDate": "2026-12-26",
           "gaps": "أعلى ناقص أدنى ارتفاع في نافذة 5×5 خلايا حول الخلية."
         },
         {
@@ -60,7 +143,7 @@
           "labelAr": "لا تحفر: انحدار شديد",
           "kind": "mask",
           "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E044.hgt.gz",
-          "sourceDate": "2026-12-25",
+          "sourceDate": "2026-12-26",
           "gaps": "حجب تضاريسي فقط (انحدار ≥ 20°). لا يمثل هبوطًا أرضيًا ولا خطرًا جيولوجيًا."
         }
       ],
