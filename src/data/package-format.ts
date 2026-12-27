@@ -48,6 +48,11 @@ export interface LayerMeta {
   readonly nativeResolutionDeg: number;
   /** أساس الطبقة: مقيسة أو مرسومة أو مشتقة أو مؤشر غير مباشر. */
   readonly basis?: LayerBasis;
+  /**
+   * لطبقة صنف الصخر: «مجموعة ليثولوجية» لا تكوين. GLiM لا يحلّ إلى تكوينات،
+   * فالحقل يمنع أن تصف الشاشة ما لا تقوله الطبقة.
+   */
+  readonly classKind?: 'lithological-group';
   /** قيم الصفوف بالتتابع: row-major، الطول = width * height. */
   readonly values: readonly number[];
 }
@@ -240,6 +245,13 @@ export interface ScoreBlock {
   readonly sourceDate: string;
 }
 
+/** صنف صخري واحد: رمزه في الطبقة، اسمه بالعربية والإنجليزية. */
+export interface RockClassEntry {
+  readonly class: string;
+  readonly nameAr: string;
+  readonly nameEn?: string;
+}
+
 export interface PackagePayload {
   readonly schemaVersion: number;
   readonly packageVersion: string;
@@ -253,6 +265,8 @@ export interface PackagePayload {
   readonly layers: readonly LayerMeta[];
   readonly weights: readonly WeightEntry[];
   readonly wellBaseline: WellBaseline;
+  /** تربيط رموز طبقة rock-class بأسمائها: التطبيق لا يثبّت الأسماء في شيفرته. */
+  readonly rockClasses?: Readonly<Record<string, RockClassEntry>>;
   /** كتلة الآبار ذات النتيجة: معدل الجفاف يُبنى منها. */
   readonly wells?: WellsBlock;
   /** سطح الدرجة من النموذج. مطلوب متى حملت الحزمة نتيجة آبار. */

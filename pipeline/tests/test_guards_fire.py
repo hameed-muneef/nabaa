@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import copy
+import glob
 import json
 import os
 import sys
@@ -193,6 +194,75 @@ def test_every_guard_fires(name: str):
     errors = broken(mutate)
     assert errors, f"الحارس لم يرفض الكسر: {name}"
     assert any(marker in error for error in errors), f"{name}: {errors}"
+
+
+def _with_rock(payload: dict) -> dict:
+    payload["layers"].insert(
+        1,
+        {
+            "key": "rock-class",
+            "labelAr": "المجموعة الصخرية",
+            "kind": "factor",
+            "classKind": "lithological-group",
+            "source": "GLiM",
+            "sourceDate": "2012-09-12",
+            "gaps": "مجموعة ليثولوجية لا تكوين",
+            "nativeResolutionDeg": 0.005,
+            "values": [8, 8, 10, 12] * 4,
+        },
+    )
+    payload["rockClasses"] = {
+        "8": {"class": "sm", "nameAr": "صخور رسوبية مختلطة"},
+        "10": {"class": "su", "nameAr": "رواسب غير متمماسكة"},
+        "12": {"class": "vb", "nameAr": "صخور بركانية قاعدية"},
+    }
+    return payload
+
+
+ROCK_CASES = {
+    "rock code outside mapping": (
+        lambda p: _with_rock(p)["layers"][1]["values"].__setitem__(0, 99),
+        "رموز خارج التربيط",
+    ),
+    "rock layer without classKind": (
+        lambda p: _with_rock(p)["layers"][1].pop("classKind"),
+        "مجموعة ليثولوجية",
+    ),
+    "rock layer without mapping": (
+        lambda p: _with_rock(p).pop("rockClasses"),
+        "بلا تربيط أصناف",
+    ),
+    "rock value not integer": (
+        lambda p: _with_rock(p)["layers"][1]["values"].__setitem__(0, 8.5),
+        "أعداد صحيحة",
+    ),
+}
+
+
+@pytest.mark.parametrize("name", sorted(ROCK_CASES))
+def test_rock_guards_fire(name: str):
+    mutate, marker = ROCK_CASES[name]
+    errors = broken(mutate)
+    assert any(marker in error for error in errors), f"{name}: {errors}"
+
+
+def test_shipped_packages_rock_classes_cover_their_codes():
+    """كل حزمة مشحونة فيها rock-class: كل رمز في طبقتها له اسم في تربيطها."""
+    folder = os.path.join(os.path.dirname(__file__), "..", "..", "public", "packages")
+    checked = 0
+    for path in sorted(glob.glob(os.path.join(folder, "*.nabaa.json"))):
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle)["payload"]
+        layer = next((item for item in payload["layers"] if item["key"] == "rock-class"), None)
+        if layer is None:
+            continue
+        checked += 1
+        classes = payload.get("rockClasses") or {}
+        missing = sorted({str(value) for value in layer["values"]} - set(classes))
+        assert not missing, f"{os.path.basename(path)}: رموز بلا اسم {missing}"
+        assert layer["classKind"] == "lithological-group"
+        assert layer["nativeResolutionDeg"] == 0.005
+    assert checked >= 2, f"فُحصت {checked} حزمة فقط؛ المتوقع حزمتان على الأقل"
 
 
 def test_tampered_checksum_is_rejected():

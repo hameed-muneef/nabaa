@@ -107,6 +107,7 @@ function validateLayers(
       sourceDate: typeof sourceDate === 'string' ? sourceDate : '',
       ...(typeof entry.gaps === 'string' ? { gaps: entry.gaps } : {}),
       ...(typeof entry.basis === 'string' ? { basis: entry.basis as LayerBasis } : {}),
+      ...(entry.classKind === 'lithological-group' ? { classKind: 'lithological-group' as const } : {}),
       nativeResolutionDeg: typeof native === 'number' ? native : 0,
       values,
     });
@@ -177,6 +178,30 @@ export function parsePackage(raw: unknown): LoadResult {
   const wellBaseline = isRecord(p.wellBaseline) ? p.wellBaseline : null;
   if (!wellBaseline || typeof wellBaseline.count !== 'number' || wellBaseline.count < 0) {
     errors.push('سجل الآبار في الحزمة غير صالح.');
+  }
+
+  const rockClasses = isRecord(p.rockClasses) ? p.rockClasses : null;
+  const rockLayer = layers.find((layer) => layer.key === 'rock-class');
+  if (rockLayer) {
+    if (!rockClasses) {
+      errors.push('طبقة rock-class بلا تربيط أصناف: الرمز بلا اسم لا يُعرض.');
+    } else {
+      if (rockLayer.classKind !== 'lithological-group') {
+        errors.push('طبقة rock-class يجب أن تُعلن أنها مجموعة ليثولوجية لا تكوين.');
+      }
+      for (const [code, entry] of Object.entries(rockClasses)) {
+        if (!isRecord(entry) || typeof entry.nameAr !== 'string' || entry.nameAr === '') {
+          errors.push(`تربيط الصنف ${code} بلا اسم عربي.`);
+          break;
+        }
+      }
+      const stray = rockLayer.values.find(
+        (value) => !Number.isInteger(value) || !Object.prototype.hasOwnProperty.call(rockClasses, String(value)),
+      );
+      if (stray !== undefined) {
+        errors.push(`طبقة rock-class فيها رمز خارج التربيط: ${stray}.`);
+      }
+    }
   }
 
   const wells = isRecord(p.wells) ? p.wells : null;

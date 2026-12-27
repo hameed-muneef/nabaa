@@ -28,6 +28,7 @@ PAYLOAD_KEYS = (
     "coverage",
     "grid",
     "layers",
+    "rockClasses",
     "score",
     "weights",
     "wellBaseline",
@@ -143,7 +144,7 @@ def grid_consistency_errors(payload: dict[str, Any]) -> list[str]:
 
 
 # حقول اختيارية: غيابها لا يفسد الحزمة، وحضورها يأخذ موضعه في الترتيب نفسه.
-OPTIONAL_KEYS = ("coverage", "wells", "score", "wellsReference", "calibrationContext", "samplingHistory", "validation")
+OPTIONAL_KEYS = ("coverage", "wells", "score", "rockClasses", "wellsReference", "calibrationContext", "samplingHistory", "validation")
 
 # أنواع سطح الدرجة. ما ليس refit كاملًا يجب أن يقول ذلك في الحزمة نفسها.
 SCORE_KINDS = ("six-factor-refit", "fewer-inputs", "terrain-derived")
@@ -337,6 +338,50 @@ def score_errors(payload: dict[str, Any]) -> list[str]:
         errors.append("سطر الفجوات لا يذكر نسبة الخلايا الفارغة في سطح الدرجة.")
     return errors
 
+ROCK_LAYER_KEY = "rock-class"
+
+
+def rock_errors(payload: dict[str, Any]) -> list[str]:
+    """طبقة صنف الصخر: كل رمز فيها يجب أن يكون في التربيط المعلن.
+
+    رمز بلا اسم يعني خلية ستُعرض بلا معنى، أو أسوأ: تُعرض بالرقم. والتربيط
+    يُشحن مع الحزمة كي لا يثبّت التطبيق أسماء الأصناف في شيفرته.
+    """
+    errors: list[str] = []
+    layer = next((item for item in payload.get("layers") or []
+                  if item.get("key") == ROCK_LAYER_KEY), None)
+    classes = payload.get("rockClasses")
+    if layer is None:
+        if classes:
+            errors.append("الحزمة تحمل تربيط أصناف صخرية بلا طبقة rock-class.")
+        return errors
+    if not isinstance(classes, dict) or not classes:
+        errors.append("طبقة rock-class بلا تربيط أصناف (rockClasses): الرمز بلا اسم لا يُعرض.")
+        return errors
+    if layer.get("classKind") != "lithological-group":
+        errors.append(
+            "طبقة rock-class يجب أن تُعلن أنها مجموعة ليثولوجية لا تكوين صخري؛ "
+            "GLiM لا يحلّ إلى تكوينات مسمّاة."
+        )
+    known = set(classes)
+    for code, entry in classes.items():
+        if not isinstance(entry, dict) or not entry.get("nameAr"):
+            errors.append(f"تربيط الصنف {code} بلا اسم عربي.")
+    unknown: set[int] = set()
+    for value in layer.get("values") or []:
+        if not isinstance(value, int):
+            errors.append("طبقة rock-class تحمل قيمة غير صحيحة: الرموز أعداد صحيحة لا كسور.")
+            break
+        if str(value) not in known:
+            unknown.add(value)
+    if unknown:
+        errors.append(
+            f"طبقة rock-class فيها رموز خارج التربيط: {sorted(unknown)}. "
+            "رمز لا اسم له لا يُعرض ولا يُخمَّن."
+        )
+    return errors
+
+
 def validate_package(package: dict[str, Any]) -> list[str]:
     """نفس قواعد المحمّل في التطبيق، مكتوبة هنا كي يرفض الخط حزمته قبل شحنها."""
     errors: list[str] = []
@@ -398,6 +443,7 @@ def validate_package(package: dict[str, Any]) -> list[str]:
     if not isinstance(baseline.get("count"), int) or baseline.get("count") < 0:
         errors.append("سجل الآبار غير صالح.")
     errors.extend(grid_consistency_errors(payload))
+    errors.extend(rock_errors(payload))
     errors.extend(wells_errors(payload))
     errors.extend(score_errors(payload))
 

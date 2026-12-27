@@ -48,6 +48,7 @@ KEY_ORDER = (
     "packageCellSize",
     "resampleMethod",
     "scoreCaveat",
+    "rockClasses",
     "layers",
     "structure",
     "insar",
@@ -208,6 +209,8 @@ def build_manifest(package_path: str, context_path: str | None = None) -> dict[s
         "layers": layers,
         "weights": {entry["key"]: entry["weight"] for entry in payload.get("weights", [])},
     }
+    if payload.get("rockClasses"):
+        manifest["rockClasses"] = dict(payload["rockClasses"])
     score = payload.get("score")
     if isinstance(score, dict):
         provenance = score.get("provenance") or {}

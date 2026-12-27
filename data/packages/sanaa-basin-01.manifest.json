@@ -5,8 +5,8 @@
   "schema_version": 1,
   "package_version": "2026-12-27-refit-logistic",
   "built_at": "2026-12-27T00:00:00Z",
-  "checksum": "5b5aaa46ac9dfcff59e70c51eb01cf161a14937184e651e1cf873b592bca2827",
-  "bytes": 2806466,
+  "checksum": "82f9f4d4b86a0333f0d1f1c8dd60f93983e5a47430b676bf160243284d9bb9b8",
+  "bytes": 3304346,
   "bbox": {
     "west": 43.98,
     "south": 15.09,
@@ -118,6 +118,48 @@
   "packageCellSize": 0.0014987080103359312,
   "resampleMethod": "bilinear from 0.005 deg",
   "scoreCaveat": "ranking input only; not calibrated; never printed as a percentage. Defined is not measured: the climate terms are interpolated from 2.5 arcmin (~4.6 km).",
+  "rockClasses": {
+    "3": {
+      "class": "pa",
+      "nameAr": "صخور نارية جوفية حمضية",
+      "nameEn": "Acid plutonic rocks"
+    },
+    "4": {
+      "class": "pb",
+      "nameAr": "صخور نارية جوفية قاعدية",
+      "nameEn": "Basic plutonic rocks"
+    },
+    "5": {
+      "class": "pi",
+      "nameAr": "صخور نارية جوفية متوسطة",
+      "nameEn": "Intermediate plutonic rocks"
+    },
+    "8": {
+      "class": "sm",
+      "nameAr": "صخور رسوبية مختلطة",
+      "nameEn": "Mixed sedimentary rocks"
+    },
+    "9": {
+      "class": "ss",
+      "nameAr": "صخور رسوبية سيليكاتية",
+      "nameEn": "Siliciclastic sedimentary rocks"
+    },
+    "10": {
+      "class": "su",
+      "nameAr": "رواسب غير متمماسكة",
+      "nameEn": "Unconsolidated sediments"
+    },
+    "11": {
+      "class": "va",
+      "nameAr": "صخور بركانية حمضية",
+      "nameEn": "Acid volcanic rocks"
+    },
+    "12": {
+      "class": "vb",
+      "nameAr": "صخور بركانية قاعدية (بازلت)",
+      "nameEn": "Basic volcanic rocks"
+    }
+  },
   "layers": [
     {
       "key": "potential",
@@ -127,6 +169,17 @@
       "data_freshness_date": "2026-12-27",
       "resolution_m": null,
       "gaps": "درجة النموذج على شبكة الحزمة: rainfall -1.09944 + seasonality 0.237017 + elevation 1.02587 + slope -0.851162 + lineament_density -0.427412 + rock -0.103279. سطح من النموذج على شبكة الحزمة، لا اشتقاق تضاريسي.",
+      "normalised": null,
+      "empty_cells_filled": null
+    },
+    {
+      "key": "rock-class",
+      "label_ar": "المجموعة الصخرية (GLiM)",
+      "kind": "factor",
+      "source": "GLiM v1.0 first-level lithological classes, Hartmann & Moosdorf 2012, 1:3,750,000",
+      "data_freshness_date": "2012-09-12",
+      "resolution_m": null,
+      "gaps": "مجموعة صخرية عريضة لا تكوين مسمّى: GLiM بمقياس 1:3,750,000 يقول «صخور رسوبية كربوناتية» ولا يقول «حجر عمران الجيري». الرمز من التسليم على شبكة 0.005°، معاين بأقرب جار على شبكة الحزمة.",
       "normalised": null,
       "empty_cells_filled": null
     },

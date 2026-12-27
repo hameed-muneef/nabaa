@@ -24,6 +24,7 @@ from .derive import (
 from .geology import GLIM_LEVEL1, load_geojson, rasterize
 from .hgt import mosaic, read_hgt
 from .manifest import write_manifest
+from .rock import load_class_grid, load_mapping, resample_nearest, unknown_codes
 from .score import (
     MAX_NODATA_SHARE,
     check_coverage,
@@ -113,6 +114,8 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
           score_cuts: list[float] | None = None,
           score_sidecar: str | None = None,
           score_caveat: str = "",
+          rock_csv: str | None = None,
+          rock_mapping: str | None = None,
           score_source: str = "",
           score_date: str = "",
           score_kind: str = "six-factor-refit",
@@ -408,6 +411,64 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
         "builtAt": built_at,
     }
 
+    rock_layer: dict | None = None
+    rock_classes: dict | None = None
+    if rock_csv:
+        if not rock_mapping:
+            raise SystemExit("طبقة الصنف الصخري تحتاج تربيطها: --rock-mapping.")
+        mapping = load_mapping(rock_mapping)
+        rock_grid = load_class_grid(rock_csv)
+        rock_values, rock_report = resample_nearest(
+            rock_grid, win.west, win.south, win.east, win.north, width, height
+        )
+        stray = unknown_codes(rock_values, mapping)
+        if stray:
+            raise SystemExit(
+                f"طبقة الصنف الصخري فيها رموز خارج التربيط: {stray}. لا تُشحن."
+            )
+        if rock_report["outsideCells"]:
+            print(
+                f"تنبيه: {rock_report['outsideCells']} خلية حزمة خارج شبكة الأصناف "
+                f"({rock_report['outsideShare'] * 100:.3f}%)، أولها {rock_report['outsideExamples'][:3]}",
+                file=sys.stderr,
+            )
+        used = sorted({value for value in rock_values})
+        rock_classes = {
+            str(code): {
+                "class": mapping["code_to_class"][str(code)],
+                "nameAr": mapping["class_names_ar"][mapping["code_to_class"][str(code)]],
+                "nameEn": (mapping.get("class_names_en") or {}).get(
+                    mapping["code_to_class"][str(code)], ""
+                ),
+            }
+            for code in used
+        }
+        rock_layer = {
+            "key": "rock-class",
+            "labelAr": "المجموعة الصخرية (GLiM)",
+            "kind": "factor",
+            "classKind": "lithological-group",
+            "source": mapping.get("source", "GLiM v1.0"),
+            "sourceDate": "2012-09-12",
+            "gaps": (
+                "مجموعة صخرية عريضة لا تكوين مسمّى: GLiM بمقياس 1:3,750,000 يقول "
+                "«صخور رسوبية كربوناتية» ولا يقول «حجر عمران الجيري». "
+                f"الرمز {rock_values and 'من'} التسليم على شبكة 0.005°، "
+                "معاين بأقرب جار على شبكة الحزمة."
+            ),
+            "nativeResolutionDeg": rock_report["nativeResolutionDeg"],
+            "values": rock_values,
+        }
+        print(
+            f"صنف الصخر: {len(used)} صنفًا، {rock_report['cells']} خلية، "
+            f"خارج الشبكة {rock_report['outsideCells']}",
+            file=sys.stderr,
+        )
+
+    if rock_layer is not None:
+        layers.insert(1, rock_layer)
+    if rock_classes is not None:
+        payload["rockClasses"] = rock_classes
     if score_block is not None:
         payload["score"] = score_block
     if wells_block is not None:
@@ -563,6 +624,8 @@ def main(argv: list[str] | None = None) -> int:
     build_cmd.add_argument("--score-cuts", default="", help="قطعا الرتبة مثل 33.3333,66.6667")
     build_cmd.add_argument("--score-sidecar", default=None, help="مانيفست النموذج الجانبي")
     build_cmd.add_argument("--score-caveat", default="")
+    build_cmd.add_argument("--rock-csv", default=None, help="شبكة أصناف GLiM المسلَّمة (CSV)")
+    build_cmd.add_argument("--rock-mapping", default=None, help="ملف تربيط الرمز بالصنف")
     build_cmd.add_argument("--score-source", default="")
     build_cmd.add_argument("--score-date", default="")
     build_cmd.add_argument("--score-kind", default="six-factor-refit",
@@ -628,6 +691,8 @@ def main(argv: list[str] | None = None) -> int:
                   parse_floats(getattr(args, "score_cuts", "")),
                   getattr(args, "score_sidecar", None),
                   getattr(args, "score_caveat", ""),
+                  getattr(args, "rock_csv", None),
+                  getattr(args, "rock_mapping", None),
                   getattr(args, "score_source", ""),
                   getattr(args, "score_date", ""),
                   getattr(args, "score_kind", "six-factor-refit"),
