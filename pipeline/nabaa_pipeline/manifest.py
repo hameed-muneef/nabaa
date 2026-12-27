@@ -40,6 +40,14 @@ KEY_ORDER = (
     "cv_metrics",
     "confidence_cap",
     "wells",
+    "score",
+    "scoreInstrument",
+    "scoreWeights",
+    "scoreStandardisation",
+    "scoreNativeResolution",
+    "packageCellSize",
+    "resampleMethod",
+    "scoreCaveat",
     "layers",
     "structure",
     "insar",
@@ -171,6 +179,16 @@ def build_manifest(package_path: str, context_path: str | None = None) -> dict[s
     }
     if curated_wells.get("note"):
         wells["note"] = curated_wells["note"]
+    block = payload.get("wells")
+    if isinstance(block, dict):
+        # أرقام الكتلة تُنسخ كما هي: المانيفست لا يعيد حسابها ولا يفسّرها.
+        wells["resolved"] = int(block.get("resolvedCount") or 0)
+        wells["resolved_statuses"] = list(block.get("resolvedStatuses") or [])
+        wells["status_counts"] = dict(block.get("statusCounts") or {})
+        wells["type_counts"] = dict(block.get("typeCounts") or {})
+        wells["source"] = block.get("source")
+        wells["source_date"] = block.get("sourceDate")
+        wells["rows_in_source_file"] = block.get("rowsInSourceFile")
 
     manifest: dict[str, Any] = {
         "manifest_note": DERIVED_NOTE,
@@ -190,6 +208,31 @@ def build_manifest(package_path: str, context_path: str | None = None) -> dict[s
         "layers": layers,
         "weights": {entry["key"]: entry["weight"] for entry in payload.get("weights", [])},
     }
+    score = payload.get("score")
+    if isinstance(score, dict):
+        provenance = score.get("provenance") or {}
+        coverage = score.get("coverage") or {}
+        # العقد مع البطاقة (CARD_STATES §6): أسماء الحقول كما هي، لا تُعاد تسميتها.
+        manifest["scoreInstrument"] = score.get("instrument")
+        manifest["scoreWeights"] = {
+            "coefficients": dict(provenance.get("weights") or {}),
+            "intercept": provenance.get("intercept"),
+        }
+        manifest["scoreStandardisation"] = provenance.get("standardisation")
+        manifest["scoreNativeResolution"] = coverage.get("nativeResolutionDeg")
+        manifest["packageCellSize"] = (payload.get("grid") or {}).get("cellSizeDeg")
+        manifest["resampleMethod"] = (
+            f"{coverage.get('resampling')} from {coverage.get('nativeResolutionDeg')} deg"
+        )
+        manifest["scoreCaveat"] = score.get("caveat")
+        manifest["score"] = {
+            "kind": provenance.get("kind"),
+            "factors": list(provenance.get("factors") or []),
+            "weights": dict(provenance.get("weights") or {}),
+            "missing_share": coverage.get("missingShare"),
+            "source": score.get("source"),
+            "source_date": score.get("sourceDate"),
+        }
     for key in ("districts", "time_window", "structure", "insar", "context",
                 "not_built", "wells_reference", "calibration_methods",
                 "weight_changes", "weights_note"):

@@ -5,8 +5,8 @@
   "schema_version": 1,
   "package_version": "2026-12-26-srtm",
   "built_at": "2026-12-26T01:40:01Z",
-  "checksum": "ab9e6e473cb6059c1d404147ab83a12fa314527ac9e432f115aaf5ce321ab203",
-  "bytes": 523376,
+  "checksum": "5ee3cd40a0f83580118bfbe6db9910072cf9b9aaeb97a91f9b56e25a42438c0e",
+  "bytes": 523591,
   "bbox": {
     "west": 43.72,
     "south": 15.7,

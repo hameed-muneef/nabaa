@@ -5,7 +5,7 @@ import { KnownWellsPanel } from './KnownWellsPanel';
 import { createSavedSites } from '../../data/saved-sites';
 import { syncApprovedWells } from '../../data/approved-wells';
 import type { ApprovedWell } from '../../domain/approved-wells';
-import { SYSTEM_LABELS } from '../../data/package-format';
+import { SYSTEM_LABELS, findLayer } from '../../data/package-format';
 import { useDemoPackage } from '../../data/use-package';
 import { assess, type Candidate, type RefusalCode } from '../../domain/ranking';
 import { ar } from '../../i18n/ar';
@@ -122,7 +122,10 @@ export function AssessmentScreen({ query }: AssessmentScreenProps) {
         <h2 className="scale-note__title">{ar.assessment.scaleTitle}</h2>
         <p className="scale-note__body">
           {ar.assessment.scaleBody(
-            Math.round(state.pkg.payload.grid.cellSizeDeg * 110574),
+            Math.round(
+              (findLayer(state.pkg, 'potential')?.nativeResolutionDeg ??
+                state.pkg.payload.grid.cellSizeDeg) * 110574,
+            ),
           )}
         </p>
       </div>

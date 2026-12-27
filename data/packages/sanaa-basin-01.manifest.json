@@ -1,0 +1,168 @@
+{
+  "manifest_note": "هذا المانيفست مولَّد من الحزمة. لا تُحرّره بيد: أي رقم فيه يأتي من الحزمة، والحقول المنهجية تأتي من <region>.manifest-context.json.",
+  "region_id": "sanaa-basin-01",
+  "region_name_ar": "حوض صنعاء — ستة عوامل",
+  "schema_version": 1,
+  "package_version": "2026-12-27-refit-logistic",
+  "built_at": "2026-12-27T00:00:00Z",
+  "checksum": "5b5aaa46ac9dfcff59e70c51eb01cf161a14937184e651e1cf873b592bca2827",
+  "bytes": 2806466,
+  "bbox": {
+    "west": 43.98,
+    "south": 15.09,
+    "east": 44.56,
+    "north": 15.789896641
+  },
+  "grid": {
+    "width": 387,
+    "height": 467,
+    "cellSizeDeg": 0.0014987080103359312
+  },
+  "calibration_status": "insufficient_wells",
+  "cv_metrics": null,
+  "confidence_cap": "low",
+  "wells": {
+    "total": 5180,
+    "verified": 0,
+    "with_outcome": 0,
+    "reference_total": 0,
+    "reference_with_water_level": 0,
+    "resolved": 5180,
+    "resolved_statuses": [
+      "dry",
+      "operating"
+    ],
+    "status_counts": {
+      "dry": 1358,
+      "operating": 3822
+    },
+    "type_counts": {
+      "dug": 5180
+    },
+    "source": "سجل الآبار nabaa_atlas v1.2.0 (قصّ حوض صنعاء)؛ الحالة من خريطة WEC لصنعاء 2004",
+    "source_date": "2026-12-27",
+    "rows_in_source_file": 14100
+  },
+  "score": {
+    "kind": "six-factor-refit",
+    "factors": [
+      "rainfall",
+      "seasonality",
+      "elevation",
+      "slope",
+      "lineament_density",
+      "rock"
+    ],
+    "weights": {
+      "rainfall": -1.0994410076988823,
+      "seasonality": 0.23701679778501844,
+      "elevation": 1.0258687709759606,
+      "slope": -0.8511624396520993,
+      "lineament_density": -0.42741218834528466,
+      "rock": -0.10327914776424
+    },
+    "missing_share": 0,
+    "source": "نموذج الأولوية: انحدار لوجستي مُعاد ضبطه على 5180 نتيجة؛ سطح على شبكة الحزمة",
+    "source_date": "2026-12-27"
+  },
+  "scoreInstrument": "refit_logistic",
+  "scoreWeights": {
+    "coefficients": {
+      "rainfall": -1.0994410076988823,
+      "seasonality": 0.23701679778501844,
+      "elevation": 1.0258687709759606,
+      "slope": -0.8511624396520993,
+      "lineament_density": -0.42741218834528466,
+      "rock": -0.10327914776424
+    },
+    "intercept": 1.2370396570770696
+  },
+  "scoreStandardisation": {
+    "order": [
+      "rainfall",
+      "seasonality",
+      "elevation",
+      "slope",
+      "lineament_density",
+      "rock"
+    ],
+    "note": "the model standardises inputs as (x - mean)/sd. seasonality and slope enter NEGATED: the variable is -bio15 and -slope, so a higher value means less seasonal and flatter.",
+    "mean": {
+      "rainfall": 269.48852459016393,
+      "seasonality": -79.50873669998624,
+      "elevation": 2385.979830452929,
+      "slope": -6.964115230464659,
+      "lineament_density": 0.024218722102712757,
+      "rock": 0.5760366441658649
+    },
+    "sd": {
+      "rainfall": 39.901492898279045,
+      "seasonality": 1.176993441908845,
+      "elevation": 192.8994289484157,
+      "slope": 5.759150654091131,
+      "lineament_density": 0.08537355001822133,
+      "rock": 0.2340969046046038
+    },
+    "units": {
+      "rainfall": "mm per year (WorldClim 2.1 bio12)",
+      "seasonality": "per cent, coefficient of variation of monthly rainfall (bio15), negated",
+      "elevation": "metres above sea level (Copernicus GLO-90, mean per cell)",
+      "slope": "degrees (computed at 90 m, averaged per cell), negated",
+      "lineament_density": "fraction 0-1 of 30 m pixels flagged as lineament in the cell (structure tensor, 60 m sigma)",
+      "rock": "unitless class score 0.1-1.0 from GLiM (su 1, ss 0.6, sc 0.55, sm 0.5, va 0.45, vi 0.40, vb 0.40, ev 0.30, pa 0.2, pi 0.2, pb 0.2, mt 0.1)"
+    },
+    "formula": "logit = intercept + sum over order of beta_k * (x_k - mean_k)/sd_k; p = 1/(1+exp(-logit)); the raster holds the 0-100 rank of p within the box",
+    "verified": "rebuilt from these twelve numbers alone and compared with the shipped raster: max abs difference 0.000004 over 16,240 cells"
+  },
+  "scoreNativeResolution": 0.005,
+  "packageCellSize": 0.0014987080103359312,
+  "resampleMethod": "bilinear from 0.005 deg",
+  "scoreCaveat": "ranking input only; not calibrated; never printed as a percentage. Defined is not measured: the climate terms are interpolated from 2.5 arcmin (~4.6 km).",
+  "layers": [
+    {
+      "key": "potential",
+      "label_ar": "أولوية الموضع من النموذج (ستة عوامل)",
+      "kind": "potential",
+      "source": "نموذج الأولوية: انحدار لوجستي مُعاد ضبطه على 5180 نتيجة؛ سطح على شبكة الحزمة",
+      "data_freshness_date": "2026-12-27",
+      "resolution_m": null,
+      "gaps": "درجة النموذج على شبكة الحزمة: rainfall -1.09944 + seasonality 0.237017 + elevation 1.02587 + slope -0.851162 + lineament_density -0.427412 + rock -0.103279. سطح من النموذج على شبكة الحزمة، لا اشتقاق تضاريسي.",
+      "normalised": null,
+      "empty_cells_filled": null
+    },
+    {
+      "key": "slope",
+      "label_ar": "الانحدار (درجة)",
+      "kind": "factor",
+      "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E043.hgt.gz",
+      "data_freshness_date": "2026-12-27",
+      "resolution_m": null,
+      "gaps": "متوسط انحدار الخلية من شبكة 1 ثانية قوسية، لا قياس ميداني.",
+      "normalised": null,
+      "empty_cells_filled": null
+    },
+    {
+      "key": "relief",
+      "label_ar": "الفرق الارتفاعي المحلي (م)",
+      "kind": "factor",
+      "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E043.hgt.gz",
+      "data_freshness_date": "2026-12-27",
+      "resolution_m": null,
+      "gaps": "أعلى ناقص أدنى ارتفاع في نافذة 5×5 خلايا حول الخلية.",
+      "normalised": null,
+      "empty_cells_filled": null
+    },
+    {
+      "key": "terrain-hazard",
+      "label_ar": "لا تحفر: انحدار شديد",
+      "kind": "mask",
+      "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E043.hgt.gz",
+      "data_freshness_date": "2026-12-27",
+      "resolution_m": null,
+      "gaps": "حجب تضاريسي فقط (انحدار ≥ 20°). لا يمثل هبوطًا أرضيًا ولا خطرًا جيولوجيًا.",
+      "normalised": null,
+      "empty_cells_filled": null
+    }
+  ],
+  "weights": {}
+}

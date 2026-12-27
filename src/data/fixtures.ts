@@ -30,6 +30,8 @@ function layer(
     kind,
     source: 'مصدر تجريبي',
     sourceDate: '2026-01-01',
+    // الدقة الأصلية للطبقة التجريبية = خلية الحزمة، لأنها تُحسب عليها.
+    nativeResolutionDeg: CELL,
     values,
     ...extra,
   };

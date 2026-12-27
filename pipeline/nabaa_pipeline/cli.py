@@ -22,8 +22,16 @@ from .derive import (
     terrain_hazard,
 )
 from .geology import GLIM_LEVEL1, load_geojson, rasterize
-from .hgt import read_hgt
+from .hgt import mosaic, read_hgt
 from .manifest import write_manifest
+from .score import (
+    MAX_NODATA_SHARE,
+    check_coverage,
+    load_csv_grid,
+    read_sidecar,
+    resample_to_grid,
+)
+from .wells import RESOLVED_STATUSES, build_block, read_register, select
 from .package import (
     PERMIT_NOTICE,
     build_package,
@@ -71,13 +79,46 @@ def fetch_tile(tile: str, out_dir: str) -> str:
     return path
 
 
+def _load_dem(dem_path: str | None, tile: str, win) -> object:
+    """يحمّل ملف الارتفاع، أو يلحم كل ملف يغطي النافذة.
+
+    النافذة التي تعبر خط طول كاملًا تحتاج ملفين؛ وقراءة ملف واحد ثم قصّ نافذة
+    تمتد خارجه تعطي أعمدة من المكان الخطأ بلا تنبيه.
+    """
+    if dem_path and os.path.exists(dem_path):
+        return read_hgt(dem_path, tile=tile)
+    tiles = []
+    for lon in range(int(win.west // 1), int(win.east // 1) + 1):
+        name = f"{tile[:3]}E{lon:03d}"
+        path = os.path.join("data", "dem", f"{name}.hgt.gz")
+        if not os.path.exists(path):
+            raise SystemExit(f"ملف ارتفاع مفقود للنافذة: {path}. شغّل fetch أولًا.")
+        tiles.append(read_hgt(path, tile=name))
+    return mosaic(tiles) if len(tiles) > 1 else tiles[0]
+
+
 def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
           west: float, south: float, east: float, north: float, width: int, height: int,
           geology_path: str | None = None, wells_path: str | None = None,
           public_dir: str | None = "public/packages",
           built_at: str | None = None,
-          package_version: str | None = None) -> dict:
-    grid = read_hgt(dem_path, tile=tile)
+          package_version: str | None = None,
+          wells_csv: str | None = None,
+          wells_source: str = "",
+          wells_source_date: str = "",
+          score_csv: str | None = None,
+          score_raster: str | None = None,
+          score_instrument: str = "",
+          score_resampling: str = "bilinear",
+          score_cuts: list[float] | None = None,
+          score_sidecar: str | None = None,
+          score_caveat: str = "",
+          score_source: str = "",
+          score_date: str = "",
+          score_kind: str = "six-factor-refit",
+          score_factors: list[str] | None = None,
+          score_weights: dict[str, float] | None = None,
+          score_note: str = "") -> dict:
     # الخلية تُشتق من العرض، والصفوف تُقصّ إلى ما تقسمه الخلية قسمة تامة.
     # الحزمة لا تعلن أرضًا لم تُقرأ: إن بقي كسر صف، يسقط الصف ويُعلن الحد الباقي.
     cell = (east - west) / width
@@ -96,14 +137,27 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
                  width=width, height=rows)
     width, height, north = win.width, win.height, win.north
     bbox = grid_bbox(win.west, win.south, win.cell_size_deg, width, height)
-    elev = mean_elevation(grid, win)
+    elev = mean_elevation(_load_dem(dem_path, tile, win), win)
     slope = slope_degrees(elev, win)
     relief = local_relief(elev, win)
     terrain = potential_from_terrain(slope, relief)
     hazard = terrain_hazard(slope)
     if not geology_path:
         geology_path = os.path.join("data", "geology", f"glim-{region_id}.geojson")
-    geo = rasterize(load_geojson(geology_path), west, south, east, north, width, height)
+    geo = None
+    if os.path.exists(geology_path):
+        geo = rasterize(load_geojson(geology_path), west, south, east, north, width, height)
+    elif not score_csv and not score_raster:
+        raise SystemExit(
+            f"ملف جيولوجيا المنطقة غير موجود: {geology_path}. بلا سطح من النموذج لا طبقة ملاءمة، "
+            "ولا تُبنى حزمة نصفها مفقود."
+        )
+    else:
+        print(
+            f"تنبيه: لا قصّ GLiM لهذه المنطقة ({geology_path})؛ الصخر يدخل عبر سطح النموذج "
+            "ولا طبقة ملاءمة منفصلة.",
+            file=sys.stderr,
+        )
     if not wells_path:
         wells_path = os.path.join("data", "wells", f"gwr-boreholes-{region_id}.geojson")
     well_count = 0
@@ -111,31 +165,166 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
         with open(wells_path, encoding="utf-8") as handle:
             well_count = len(json.load(handle).get("features", []))
     # الأولوية = 55% تضاريس + 45% جيولوجيا. القاعدة معلنة هنا وفي docs.
-    potential = [int(round(0.55 * t + 0.45 * g)) for t, g in zip(terrain, geo.suitability)]
+    potential = (
+        [int(round(0.55 * t + 0.45 * g)) for t, g in zip(terrain, geo.suitability)]
+        if geo is not None else []
+    )
+
     # built_at قابل للتثبيت: تشغيلان بنفس المدخلات ونفس built_at يجب أن يعطيا
     # نفس التجزئة، وإلا لم يكن للتحقق من التجزئة معنى بين تشغيلين.
     built_at = built_at or datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     source = SOURCE_LABEL.format(tile=tile)
     today = datetime.now(timezone.utc).date().isoformat()
 
-    payload = {
-        "schemaVersion": 1,
-        "packageVersion": package_version or f"{today}-srtm",
-        "regionId": region_id,
-        "regionNameAr": name_ar,
-        "system": "volcanic-highlands",
-        "bbox": bbox,
-        "grid": {"width": width, "height": height, "cellSizeDeg": win.cell_size_deg},
-        "layers": [
-            {
-                "key": "potential",
-                "labelAr": "أولوية الموضع من التضاريس",
-                "kind": "potential",
-                "source": source,
-                "sourceDate": today,
-                "gaps": GAPS_TERRAIN_ONLY,
-                "values": potential,
+    # سطح الدرجة من النموذج يحل محل الاشتقاق التضاريسي كاملًا. لا يُخلط الاثنان:
+    # خليطٌ في حزمة واحدة يجعل البطاقة تصف ستة عوامل في بعض الخلايا وتضاريس في غيرها.
+    score_block: dict | None = None
+    if score_csv or score_raster:
+        if not score_instrument:
+            raise SystemExit(
+                "سطح الدرجة يحتاج أداته: --score-instrument (refit_logistic أو hand_weighted_index). "
+                "لا قيمة افتراضية: أداتان مختلفتان لا تُكتبان بالاسم نفسه."
+            )
+        if not score_factors or not score_weights:
+            raise SystemExit(
+                "سطح الدرجة يحتاج عوامله وأوزانه: --score-factors و--score-weights. "
+                "سطح بلا مصدر معلن لا يُقبل، ولو كان ملفه سليمًا."
+            )
+        if not score_csv:
+            raise SystemExit("سطح الدرجة يُقرأ من --score-csv؛ تسليم الراستر يحتاج تحويلًا أولًا.")
+        grid = load_csv_grid(score_csv)
+        values, report = resample_to_grid(
+            grid, win.west, win.south, win.east, win.north, width, height
+        )
+        problems = check_coverage(report)
+        if report["nativeResolutionDeg"] < win.cell_size_deg * (1 - 1e-9):
+            problems.append(
+                f"دقة السطح الأصلية {report['nativeResolutionDeg']}° أدق من خلية الحزمة "
+                f"{win.cell_size_deg:.6f}°: طبقة تدّعي دقة لا تحملها الشبكة."
+            )
+        if problems:
+            raise SystemExit("سطح الدرجة لم يجتز التحقق:\n- " + "\n- ".join(problems))
+        potential = [int(round(value)) for value in values]
+        sidecar = read_sidecar(score_sidecar) if score_sidecar else {}
+        cuts = score_cuts or sidecar.get("rank_tercile_cuts") or []
+        if len(cuts) != 2:
+            raise SystemExit(
+                "قطعا الرتبة (rankCuts) غير معلنين. يُؤخذان من مانيفست النموذج، "
+                "لا من توزيع الاحتمال."
+            )
+        standardisation = sidecar.get("scoreStandardisation") or {}
+        score_block = {
+            "instrument": score_instrument,
+            "provenance": {
+                "kind": "six-factor-refit",
+                "factors": list(score_factors),
+                "weights": dict(score_weights),
+                "intercept": float(sidecar.get("intercept", 0.0)) if sidecar else None,
+                "standardisation": standardisation,
+                "note": "سطح من النموذج على شبكة الحزمة، لا اشتقاق تضاريسي.",
             },
+            "values": {
+                "unit": "rank-index-0-100",
+                "higherIsBetter": True,
+                "notProbability": True,
+            },
+            "coverage": {
+                "cells": report["cells"],
+                "missingCells": report["missingCells"],
+                "missingShare": report["missingShare"],
+                "nativeResolutionDeg": report["nativeResolutionDeg"],
+                "sourceGrid": report["sourceGrid"],
+                "resampling": score_resampling,
+                "crs": "EPSG:4326",
+            },
+            "rankCuts": [float(cuts[0]), float(cuts[1])],
+            "caveat": score_caveat or sidecar.get("scoreCaveat") or (
+                "الدرجة مدخل ترتيب: ليست معايرة ولا تُطبع كنسبة. المعرّف ليس مقيسًا: "
+                "حدود المناخ مستوفاة من 2.5 دقيقة قوسية."
+            ),
+            "source": score_source or "نموذج الأولوية (تسليم راستر على شبكة الحزمة)",
+            "sourceDate": score_date or today,
+        }
+        if not standardisation:
+            raise SystemExit(
+                "مانيفست النموذج لا يحمل تعيير المدخلات (scoreStandardisation): متوسط وانحراف كل عامل. "
+                "بلا هما لا تُعاد بناء الدرجة، فلا تُشحن."
+            )
+        if sidecar.get("scoreInstrument") and sidecar["scoreInstrument"] != score_instrument:
+            raise SystemExit(
+                f"الأداة المعلنة {score_instrument!r} تخالف أداة مانيفست النموذج "
+                f"{sidecar['scoreInstrument']!r}."
+            )
+        print(
+            f"سطح الدرجة: {report['cells']} خلية، {report['missingCells']} بلا قيمة "
+            f"({report['missingShare'] * 100:.2f}%، الحد {MAX_NODATA_SHARE * 100:.0f}%)، "
+            f"دقته الأصلية {report['nativeResolutionDeg']}° على خلية {win.cell_size_deg:.6f}°",
+            file=sys.stderr,
+        )
+
+    wells_block: dict | None = None
+    if wells_csv:
+        if not wells_source or not wells_source_date:
+            raise SystemExit(
+                "كتلة الآبار تحتاج مصدرها وتاريخه: --wells-source و--wells-source-date. "
+                "نقطة بلا مصدر ليست نتيجة موثّقة."
+            )
+        rows = read_register(wells_csv)
+        points, selection = select(
+            rows, bbox, resolved_statuses=RESOLVED_STATUSES, types=("dug",)
+        )
+        wells_block = build_block(
+            points,
+            source=wells_source,
+            source_date=wells_source_date,
+            bbox=bbox,
+            rows_in_source_file=len(rows),
+            resolved_statuses=RESOLVED_STATUSES,
+            selection=selection,
+        )
+        if score_block is not None:
+            coverage = score_block["coverage"]
+            wells_block["gaps"] += (
+                f" سطح الدرجة: {coverage['missingCells']} خلية من {coverage['cells']} "
+                f"({coverage['missingShare'] * 100:.2f}%) بلا قيمة داخل الحدود، "
+                f"والحد المسموح {MAX_NODATA_SHARE * 100:.0f}%."
+            )
+        well_count = wells_block["resolvedCount"]
+        print(
+            f"الآبار: {wells_block['count']} نقطة محلولة من {len(rows)} سجلًا، "
+            f"واستُبعد {selection.get('outside', 0)} خارج الحدود، "
+            f"{selection.get('unflagged', 0)} بلا علم المعدل، و"
+            f"{selection.get('otherType', 0)} من غير المحفور.",
+            file=sys.stderr,
+        )
+
+    layers: list[dict] = [
+        {
+            "key": "potential",
+            "labelAr": (
+                "أولوية الموضع من النموذج (ستة عوامل)"
+                if score_block else "أولوية الموضع من التضاريس"
+            ),
+            "kind": "potential",
+            "source": score_block["source"] if score_block else source,
+            "sourceDate": score_block["sourceDate"] if score_block else today,
+            "gaps": (
+                "درجة النموذج على شبكة الحزمة: "
+                + " + ".join(
+                    f"{key} {weight:g}"
+                    for key, weight in score_block["provenance"]["weights"].items()
+                )
+                + f". {score_block['provenance']['note']}"
+                if score_block else GAPS_TERRAIN_ONLY
+            ),
+            "nativeResolutionDeg": (
+                score_block["coverage"]["nativeResolutionDeg"] if score_block else win.cell_size_deg
+            ),
+            "values": potential,
+        },
+    ]
+    if geo is not None:
+        layers.append(
             {
                 "key": "geology",
                 "labelAr": "ملاءمة الوحدة الصخرية (GLiM)",
@@ -143,8 +332,12 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
                 "source": GLIM_SOURCE,
                 "sourceDate": GLIM_DATE,
                 "gaps": GLIM_GAPS,
+                "nativeResolutionDeg": win.cell_size_deg,
                 "values": geo.suitability,
-            },
+            }
+        )
+    layers.extend(
+        [
             {
                 "key": "slope",
                 "labelAr": "الانحدار (درجة)",
@@ -152,6 +345,7 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
                 "source": source,
                 "sourceDate": today,
                 "gaps": "متوسط انحدار الخلية من شبكة 1 ثانية قوسية، لا قياس ميداني.",
+                "nativeResolutionDeg": win.cell_size_deg,
                 "values": [round(value, 1) for value in slope],
             },
             {
@@ -161,6 +355,7 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
                 "source": source,
                 "sourceDate": today,
                 "gaps": "أعلى ناقص أدنى ارتفاع في نافذة 5×5 خلايا حول الخلية.",
+                "nativeResolutionDeg": win.cell_size_deg,
                 "values": [int(round(value)) for value in relief],
             },
             {
@@ -170,14 +365,32 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
                 "source": source,
                 "sourceDate": today,
                 "gaps": "حجب تضاريسي فقط (انحدار ≥ 20°). لا يمثل هبوطًا أرضيًا ولا خطرًا جيولوجيًا.",
+                "nativeResolutionDeg": win.cell_size_deg,
                 "values": hazard,
             },
-        ],
-        "weights": [
-            {"key": "geology", "weight": 0.45},
-            {"key": "slope", "weight": 0.30},
-            {"key": "relief", "weight": 0.25},
-        ],
+        ]
+    )
+
+    payload = {
+        "schemaVersion": 1,
+        "packageVersion": package_version or f"{today}-srtm",
+        "regionId": region_id,
+        "regionNameAr": name_ar,
+        "system": "volcanic-highlands",
+        "bbox": bbox,
+        "grid": {"width": width, "height": height, "cellSizeDeg": win.cell_size_deg},
+        "layers": layers,
+        # جدول أوزان واحد لكل حزمة. حزمة سطحها من النموذج لا تحمل أوزانًا أرضية
+        # بجانب معاملات النموذج: رقمان يقولان كيف تُصنع الدرجة، فأحدهما كاذب.
+        "weights": (
+            []
+            if score_block
+            else [
+                {"key": "geology", "weight": 0.45},
+                {"key": "slope", "weight": 0.30},
+                {"key": "relief", "weight": 0.25},
+            ]
+        ),
         "wellBaseline": {
             "count": well_count,
             "source": WELLS_SOURCE if well_count else "لا سجل آبار رقمي متاح لهذه المنطقة بعد",
@@ -195,6 +408,11 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
         "builtAt": built_at,
     }
 
+    if score_block is not None:
+        payload["score"] = score_block
+    if wells_block is not None:
+        payload["wells"] = wells_block
+
     package = build_package(payload)
     errors = validate_package(package)
     if errors:
@@ -206,12 +424,6 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
     # نسخة التطبيق: التطبيق يقرأ من public/packages، فبلا هذه النسخة يبقى على
     # حزمة قديمة بينما الخط يظن أنه بنى جديدة. النسخ جزء من البناء لا خطوة يدوية.
     # المانيفست ناتج بناء لا ملف يُحرَّر: يُولَّد من الحزمة في كل بناء.
-    manifest = write_manifest(path)
-    stats["manifest"] = {
-        "path": manifest.get("region_id"),
-        "checksum": manifest["checksum"],
-        "bytes": manifest["bytes"],
-    }
     if public_dir and os.path.isdir(public_dir):
         import shutil
 
@@ -226,13 +438,25 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
         "slopeDeg": {"max": round(max(slope), 1), "mean": round(sum(slope) / len(slope), 1)},
         "potential": {"max": max(potential), "mean": round(sum(potential) / len(potential), 1)},
         "maskCells": {"severe": hazard.count(2), "warning": hazard.count(1)},
-        "geology": {
-            "classes": {GLIM_LEVEL1.get(c, c): n for c, n in geo.counts.items()},
-            "dominant": GLIM_LEVEL1.get(geo.dominant, geo.dominant),
-            "uncoveredCells": geo.counts.get("nd", 0),
-        },
+        "geology": (
+            {
+                "classes": {GLIM_LEVEL1.get(c, c): n for c, n in geo.counts.items()},
+                "dominant": GLIM_LEVEL1.get(geo.dominant, geo.dominant),
+                "uncoveredCells": geo.counts.get("nd", 0),
+            }
+            if geo is not None
+            else {"classes": {}, "dominant": None, "uncoveredCells": None,
+                  "note": "لا قصّ GLiM لهذه المنطقة؛ الصخر يدخل عبر سطح النموذج."}
+        ),
         "source": source,
         "sourceDate": today,
+    }
+    # المانيفست ناتج بناء لا ملف يُحرَّر: يُولَّد من الحزمة بعد كتابتها.
+    manifest = write_manifest(path)
+    stats["manifest"] = {
+        "path": manifest.get("region_id"),
+        "checksum": manifest["checksum"],
+        "bytes": manifest["bytes"],
     }
     write_index(out_dir, stats, name_ar=name_ar, payload=payload)
     return stats
@@ -276,6 +500,31 @@ def write_index(out_dir: str, stats: dict, name_ar: str, payload: dict) -> None:
         json.dump(index, handle, ensure_ascii=False, indent=2)
 
 
+def parse_factors(text: str) -> list[str]:
+    return [item.strip() for item in text.split(",") if item.strip()]
+
+
+def parse_floats(text: str) -> list[float]:
+    return [float(item) for item in text.split(",") if item.strip()]
+
+
+def parse_weights(text: str) -> dict[str, float]:
+    """أوزان النموذج كما أرسلها: ``slope=0.2,relief=0.25``.
+
+    تُكتب في الحزمة كما هي؛ لا تُعاد تسويتها إلى واحد هنا، فالحارس هو من يرفض
+    مجموعة لا تجمع إلى واحد بدل أن يخفي الخطأ بمعايرة صامتة.
+    """
+    weights: dict[str, float] = {}
+    for item in text.split(","):
+        if not item.strip():
+            continue
+        if "=" not in item:
+            raise SystemExit(f"وزن غير مفهوم: {item!r}. الصيغة factor=0.25.")
+        key, value = item.split("=", 1)
+        weights[key.strip()] = float(value)
+    return weights
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="nabaa-pipeline")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -304,6 +553,23 @@ def main(argv: list[str] | None = None) -> int:
                            help="نسخة التطبيق من الحزمة، تُنسخ بعد البناء إن وُجد المجلد")
     build_cmd.add_argument("--geology", default=None)
     build_cmd.add_argument("--wells", default=None)
+    build_cmd.add_argument("--wells-csv", default=None, help="سجل الآبار (CSV) الذي تُبنى منه الكتلة")
+    build_cmd.add_argument("--wells-source", default="", help="اسم مصدر السجل كما يُكتب في الحزمة")
+    build_cmd.add_argument("--wells-source-date", default="", help="تاريخ إصدار السجل YYYY-MM-DD")
+    build_cmd.add_argument("--score-csv", default=None, help="تسليم CSV لسطح الدرجة (رأس يحمل الشبكة والوحدة)")
+    build_cmd.add_argument("--score-raster", default=None, help="GeoTIFF سطح الدرجة (يُحوّل إلى CSV أولًا)")
+    build_cmd.add_argument("--score-instrument", default="", help="refit_logistic أو hand_weighted_index؛ بلا افتراضي")
+    build_cmd.add_argument("--score-resampling", default="bilinear")
+    build_cmd.add_argument("--score-cuts", default="", help="قطعا الرتبة مثل 33.3333,66.6667")
+    build_cmd.add_argument("--score-sidecar", default=None, help="مانيفست النموذج الجانبي")
+    build_cmd.add_argument("--score-caveat", default="")
+    build_cmd.add_argument("--score-source", default="")
+    build_cmd.add_argument("--score-date", default="")
+    build_cmd.add_argument("--score-kind", default="six-factor-refit",
+                           choices=("six-factor-refit", "fewer-inputs", "terrain-derived"))
+    build_cmd.add_argument("--score-factors", default="", help="أسماء العوامل مفصولة بفواصل")
+    build_cmd.add_argument("--score-weights", default="", help="أوزان مثل slope=0.2,relief=0.25")
+    build_cmd.add_argument("--score-note", default="")
 
     manifest_cmd = sub.add_parser("manifest", help="يولّد مانيفست الحزمة من الحزمة نفسها")
     manifest_cmd.add_argument("--package", required=True, help="مسار ملف الحزمة")
@@ -345,15 +611,29 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
 
-    dem = args.dem or os.path.join("data/dem", f"{args.tile}.hgt.gz")
-    if not os.path.exists(dem):
-        raise SystemExit(f"ملف الارتفاع غير موجود: {dem}. شغّل fetch أولًا.")
+    dem = args.dem
     stats = build(args.tile, dem, args.out, args.region_id, args.name_ar,
                   args.west, args.south, args.east, args.north, args.width, args.height,
                   getattr(args, "geology", None), getattr(args, "wells", None),
                   getattr(args, "public_dir", "public/packages"),
                   getattr(args, "built_at", None),
-                  getattr(args, "package_version", None))
+                  getattr(args, "package_version", None),
+                  getattr(args, "wells_csv", None),
+                  getattr(args, "wells_source", ""),
+                  getattr(args, "wells_source_date", ""),
+                  getattr(args, "score_csv", None),
+                  getattr(args, "score_raster", None),
+                  getattr(args, "score_instrument", ""),
+                  getattr(args, "score_resampling", "bilinear"),
+                  parse_floats(getattr(args, "score_cuts", "")),
+                  getattr(args, "score_sidecar", None),
+                  getattr(args, "score_caveat", ""),
+                  getattr(args, "score_source", ""),
+                  getattr(args, "score_date", ""),
+                  getattr(args, "score_kind", "six-factor-refit"),
+                  parse_factors(getattr(args, "score_factors", "")),
+                  parse_weights(getattr(args, "score_weights", "")),
+                  getattr(args, "score_note", ""))
     print(json.dumps(stats, ensure_ascii=False, indent=2))
     return 0
 

@@ -41,6 +41,11 @@ export interface LayerMeta {
   readonly sourceDate: string;
   /** الفجوة المعروفة في هذه الطبقة، إن وُجدت. */
   readonly gaps?: string;
+  /**
+   * الدقة التي حُسبت عليها الطبقة فعلًا، بالدرجات. ليست خلية الحزمة:
+   * سطح مُعاد معاينته من 0.005° يُعلن 0.005 حتى لو جلس على شبكة أدق.
+   */
+  readonly nativeResolutionDeg: number;
   /** أساس الطبقة: مقيسة أو مرسومة أو مشتقة أو مؤشر غير مباشر. */
   readonly basis?: LayerBasis;
   /** قيم الصفوف بالتتابع: row-major، الطول = width * height. */
@@ -164,6 +169,77 @@ export interface CalibrationContext {
   }[];
 }
 
+export type WellStatus = 'dry' | 'operating' | 'abandoned' | 'intermittent' | 'blank';
+export type WellType = 'dug' | 'bore' | 'dug_bore' | 'monitoring' | 'other';
+
+/** نقطة بئر واحدة: موقعها، نوعها، وحالتها مع مصدر الحالة. */
+export interface WellPoint {
+  readonly id: string;
+  readonly lat: number;
+  readonly lon: number;
+  readonly wellType: WellType;
+  readonly status: WellStatus;
+  readonly statusSource: string;
+}
+
+/** كتلة الآبار ذات النتيجة: ما يُبنى منه معدل الجفاف، لا طبقة عرض. */
+export interface WellsBlock {
+  readonly count: number;
+  readonly resolvedCount: number;
+  readonly resolvedStatuses: readonly WellStatus[];
+  readonly wellTypes: readonly WellType[];
+  readonly statusCounts: Readonly<Record<string, number>>;
+  readonly typeCounts: Readonly<Record<string, number>>;
+  readonly source: string;
+  readonly sourceDate: string;
+  readonly bbox: BoundingBox;
+  readonly rowsInSourceFile: number;
+  readonly selection?: Readonly<Record<string, number>>;
+  readonly gaps: string;
+  readonly points: readonly WellPoint[];
+}
+
+export type ScoreInstrument = 'refit_logistic' | 'hand_weighted_index';
+export type ScoreKind = 'six-factor-refit' | 'fewer-inputs' | 'terrain-derived';
+
+/** سطح الدرجة: أي أداة قاسته، بأي مدخلات، وعلى أي دقة، وبأي وحدة. */
+export interface ScoreBlock {
+  readonly instrument: ScoreInstrument;
+  readonly provenance: {
+    readonly kind: ScoreKind;
+    readonly factors: readonly string[];
+    readonly weights: Readonly<Record<string, number>>;
+    readonly intercept: number;
+    readonly standardisation: {
+      readonly order: readonly string[];
+      readonly mean: Readonly<Record<string, number>>;
+      readonly sd: Readonly<Record<string, number>>;
+      readonly units: Readonly<Record<string, string>>;
+      readonly note?: string;
+      readonly formula?: string;
+    };
+    readonly note: string;
+  };
+  readonly values: {
+    readonly unit: 'rank-index-0-100';
+    readonly higherIsBetter: boolean;
+    readonly notProbability: boolean;
+  };
+  readonly coverage: {
+    readonly cells: number;
+    readonly missingCells: number;
+    readonly missingShare: number;
+    readonly nativeResolutionDeg: number;
+    readonly sourceGrid?: readonly number[];
+    readonly resampling: string;
+    readonly crs: string;
+  };
+  readonly rankCuts: readonly [number, number];
+  readonly caveat: string;
+  readonly source: string;
+  readonly sourceDate: string;
+}
+
 export interface PackagePayload {
   readonly schemaVersion: number;
   readonly packageVersion: string;
@@ -177,6 +253,10 @@ export interface PackagePayload {
   readonly layers: readonly LayerMeta[];
   readonly weights: readonly WeightEntry[];
   readonly wellBaseline: WellBaseline;
+  /** كتلة الآبار ذات النتيجة: معدل الجفاف يُبنى منها. */
+  readonly wells?: WellsBlock;
+  /** سطح الدرجة من النموذج. مطلوب متى حملت الحزمة نتيجة آبار. */
+  readonly score?: ScoreBlock;
   /** طبقة مرجعية للعرض فقط؛ لا تدخل في الدرجة ولا في المعايرة. */
   readonly wellsReference?: WellsReference;
   readonly calibration: Calibration;
@@ -204,6 +284,11 @@ export interface GeoPoint {
 export interface PackageFile {
   readonly payload: PackagePayload;
   readonly checksum: string;
+}
+
+/** أمتار الخلية من دقة معلنة بالدرجات، على خط عرض معيّن. */
+export function metersPerDegree(nativeResolutionDeg: number, lat: number): number {
+  return nativeResolutionDeg * 111_320 * Math.cos((lat * Math.PI) / 180);
 }
 
 export function findLayer(pkg: RegionPackage, key: string): LayerMeta | undefined {

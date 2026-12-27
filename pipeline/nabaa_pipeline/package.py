@@ -28,8 +28,10 @@ PAYLOAD_KEYS = (
     "coverage",
     "grid",
     "layers",
+    "score",
     "weights",
     "wellBaseline",
+    "wells",
     "wellsReference",
     "calibration",
     "calibrationContext",
@@ -141,7 +143,10 @@ def grid_consistency_errors(payload: dict[str, Any]) -> list[str]:
 
 
 # حقول اختيارية: غيابها لا يفسد الحزمة، وحضورها يأخذ موضعه في الترتيب نفسه.
-OPTIONAL_KEYS = ("coverage", "wellsReference", "calibrationContext", "samplingHistory", "validation")
+OPTIONAL_KEYS = ("coverage", "wells", "score", "wellsReference", "calibrationContext", "samplingHistory", "validation")
+
+# أنواع سطح الدرجة. ما ليس refit كاملًا يجب أن يقول ذلك في الحزمة نفسها.
+SCORE_KINDS = ("six-factor-refit", "fewer-inputs", "terrain-derived")
 
 
 def build_package(payload: dict[str, Any]) -> dict[str, Any]:
@@ -159,6 +164,178 @@ def write_package(package: dict[str, Any], path: str) -> str:
         handle.write(body)
     return package["checksum"]
 
+
+def wells_errors(payload: dict[str, Any]) -> list[str]:
+    """كتلة الآبار ذات النتيجة: كل رقم فيها يجب أن يطابق نقاطها.
+
+    الفشل هنا مقصود: كتلة تقول 5180 وتحمل 5179 نقطة ستُطبع كنسبة، والنسبة التي لا
+    يعرف قارئها من أين جاءت أسوأ من غيابها.
+    """
+    from .wells import ALL_STATUSES, WELL_TYPES
+
+    errors: list[str] = []
+    wells = payload.get("wells")
+    if wells is None:
+        return errors
+    bbox = payload.get("bbox") or {}
+    points = wells.get("points") or []
+    count = wells.get("count")
+    if not isinstance(count, int) or count != len(points):
+        errors.append("كتلة الآبار بعدد نقاط مخالف لعددها المعلن.")
+    resolved_statuses = wells.get("resolvedStatuses") or []
+    if not isinstance(resolved_statuses, list) or not resolved_statuses:
+        errors.append("كتلة الآبار بلا تعريف لما يُعدّ محلولًا (resolvedStatuses).")
+        resolved_statuses = []
+    for status in resolved_statuses:
+        if status not in ALL_STATUSES:
+            errors.append(f"كتلة الآبار تعلن حالة غير معروفة: {status!r}.")
+    for key in ("source", "sourceDate", "gaps"):
+        if not isinstance(wells.get(key), str) or not wells.get(key).strip():
+            errors.append(f"كتلة الآبار بلا {key}.")
+
+    status_counts: dict[str, int] = {}
+    resolved = 0
+    seen_ids: set[str] = set()
+    for point in points:
+        identifier = point.get("id")
+        if not isinstance(identifier, str) or not identifier.strip():
+            errors.append("كتلة الآبار فيها نقطة بلا معرّف.")
+            break
+        if identifier in seen_ids:
+            errors.append(f"كتلة الآبار تكرّر المعرّف {identifier}.")
+            break
+        seen_ids.add(identifier)
+        lat, lon = point.get("lat"), point.get("lon")
+        if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
+            errors.append("كتلة الآبار فيها نقطة بلا إحداثيات صالحة.")
+            break
+        if not (bbox.get("west", 0) <= lon <= bbox.get("east", 0)
+                and bbox.get("south", 0) <= lat <= bbox.get("north", 0)):
+            errors.append(f"كتلة الآبار فيها نقطة خارج الحدود: {identifier}.")
+            break
+        well_type = point.get("wellType")
+        if well_type not in WELL_TYPES:
+            errors.append(f"كتلة الآبار فيها نوع بئر غير معروف أو فارغ: {identifier} {well_type!r}.")
+            break
+        status = point.get("status")
+        if status not in ALL_STATUSES:
+            errors.append(f"كتلة الآبار فيها حالة غير معروفة أو فارغة: {identifier} {status!r}.")
+            break
+        if not isinstance(point.get("statusSource"), str) or not point.get("statusSource").strip():
+            errors.append(f"كتلة الآبار فيها نقطة بلا مصدر للحالة: {identifier}.")
+            break
+        status_counts[status] = status_counts.get(status, 0) + 1
+        if status in resolved_statuses:
+            resolved += 1
+
+    declared_counts = wells.get("statusCounts") or {}
+    if isinstance(declared_counts, dict) and declared_counts != status_counts:
+        errors.append("كتلة الآبار: عدّ الحالات المعلن لا يطابق نقاطها.")
+    if isinstance(wells.get("resolvedCount"), int) and wells["resolvedCount"] != resolved:
+        errors.append("كتلة الآبار: عدد النقاط المحلولة المعلن لا يطابق نقاطها.")
+    baseline = payload.get("wellBaseline") or {}
+    if isinstance(baseline.get("count"), int) and baseline["count"] != resolved:
+        errors.append(
+            f"سجل الآبار ({baseline['count']}) لا يساوي عدد النقاط المحلولة في الكتلة ({resolved})."
+        )
+    return errors
+
+
+def score_errors(payload: dict[str, Any]) -> list[str]:
+    """سطح الدرجة: أي أداة قاس، وبأي مدخلات، وعلى أي دقة، وهل غطّى الحدود.
+
+    الحزمة التي تحمل نتيجة ولا تحمل سطحًا من الستة عوامل نفسها تكون بطاقتها كاذبة،
+    والحارس يرفضها بدل أن يتركها تُشحن بجملة لا تصدق.
+    """
+    from .score import INSTRUMENTS, MAX_NODATA_SHARE, UNITS
+
+    errors: list[str] = []
+    score = payload.get("score")
+    has_wells = payload.get("wells") is not None
+    if score is None:
+        if has_wells:
+            errors.append("الحزمة تحمل نتيجة آبار بلا سطح درجة: البطاقة تعد بستة عوامل ولا سطح يصدّقها.")
+        return errors
+
+    if payload.get("weights"):
+        errors.append(
+            "الحزمة تحمل جدول أوزان أرضيًا بجانب سطح من النموذج: مصدران يقولان كيف تُصنع الدرجة."
+        )
+
+    instrument = score.get("instrument")
+    if instrument not in INSTRUMENTS:
+        errors.append(
+            f"سطح الدرجة بلا أداة قياس معروفة (instrument): {instrument!r}. "
+            f"المسموح {', '.join(INSTRUMENTS)}، ولا قيمة افتراضية."
+        )
+
+    provenance = score.get("provenance") or {}
+    kind = provenance.get("kind")
+    if kind not in SCORE_KINDS:
+        errors.append(f"سطح الدرجة بلا نوع معروف في مصدره: {kind!r}.")
+    factors = provenance.get("factors")
+    if not isinstance(factors, list) or not factors:
+        errors.append("سطح الدرجة بلا قائمة عوامل: لا يُعرف من أي مدخلات بُني.")
+    weights = provenance.get("weights")
+    if not isinstance(weights, dict) or not weights:
+        errors.append("سطح الدرجة بلا أوزان معلنة.")
+    elif isinstance(factors, list) and factors and set(weights) != set(factors):
+        errors.append("أوزان سطح الدرجة لا تطابق قائمة عوامله.")
+    if not isinstance(provenance.get("intercept"), (int, float)):
+        errors.append("سطح الدرجة بلا حد ثابت معلن (intercept).")
+    standardisation = provenance.get("standardisation")
+    if not isinstance(standardisation, dict):
+        errors.append(
+            "سطح الدرجة بلا تعيير مدخلاته (standardisation): متوسط وانحراف كل عامل مطلوبان، "
+            "فبلا هما لا يمكن إعادة بناء الدرجة من الأوزان."
+        )
+    elif isinstance(factors, list) and factors:
+        order = standardisation.get("order")
+        if order != list(factors):
+            errors.append("ترتيب عوامل التعيير لا يطابق ترتيب العوامل في الأوزان.")
+        for field in ("mean", "sd", "units"):
+            block = standardisation.get(field)
+            if not isinstance(block, dict) or set(block) != set(factors):
+                errors.append(f"تعيير السطح ناقص {field} لأحد عوامله الستة.")
+        sd = standardisation.get("sd") or {}
+        for factor, value in sd.items():
+            if not isinstance(value, (int, float)) or value <= 0:
+                errors.append(f"انحراف العامل {factor} غير صالح ({value!r}).")
+    if has_wells and kind != "six-factor-refit":
+        errors.append(
+            f"الحزمة تحمل نتيجة آبار وسطحها من نوع {kind!r} لا من الستة عوامل المُعاد ضبطها."
+        )
+
+    unit = (score.get("values") or {}).get("unit")
+    if unit not in UNITS:
+        errors.append(f"سطح الدرجة بوحدة قيمة غير معروفة: {unit!r}. المسموح {', '.join(UNITS)}.")
+    if (score.get("values") or {}).get("notProbability") is not True:
+        errors.append("سطح الدرجة لا يعلن أنه ليس احتمالًا، والقيمة قد تُقرأ كنسبة نجاح.")
+
+    coverage = score.get("coverage") or {}
+    missing_share = coverage.get("missingShare")
+    if not isinstance(missing_share, (int, float)):
+        errors.append("سطح الدرجة بلا نسبة خلايا فارغة معلنة.")
+    elif missing_share > MAX_NODATA_SHARE:
+        errors.append(
+            f"سطح الدرجة ناقص: {float(missing_share) * 100:.1f}% من خلاياه داخل الحدود بلا قيمة، "
+            f"والحد {MAX_NODATA_SHARE * 100:.0f}%."
+        )
+    if not isinstance(coverage.get("nativeResolutionDeg"), (int, float)) or coverage["nativeResolutionDeg"] <= 0:
+        errors.append("سطح الدرجة بلا دقة أصلية معلنة في تغطيته.")
+    if not isinstance(coverage.get("resampling"), str) or not coverage["resampling"].strip():
+        errors.append("سطح الدرجة لا يقول كيف أُعيدت معاينته على شبكة الحزمة (resampling).")
+
+    cuts = score.get("rankCuts")
+    if not isinstance(cuts, list) or len(cuts) != 2 or not all(isinstance(c, (int, float)) for c in cuts):
+        errors.append("سطح الدرجة بلا قطعتي رتبة (rankCuts) معلنتين.")
+    elif not (0 < cuts[0] < cuts[1] < 100):
+        errors.append(f"قطعا الرتبة غير مرتبين أو خارج 0–100: {cuts}.")
+
+    gaps = (payload.get("wells") or {}).get("gaps")
+    if isinstance(gaps, str) and "سطح الدرجة" not in gaps:
+        errors.append("سطر الفجوات لا يذكر نسبة الخلايا الفارغة في سطح الدرجة.")
+    return errors
 
 def validate_package(package: dict[str, Any]) -> list[str]:
     """نفس قواعد المحمّل في التطبيق، مكتوبة هنا كي يرفض الخط حزمته قبل شحنها."""
@@ -201,6 +378,17 @@ def validate_package(package: dict[str, Any]) -> list[str]:
                 errors.append(f"الطبقة «{layer.get('key')}» بلا {key}.")
         if layer.get("kind") not in ("potential", "factor", "mask"):
             errors.append(f"الطبقة «{layer.get('key')}» بنوع غير معروف.")
+        native = layer.get("nativeResolutionDeg")
+        if not isinstance(native, (int, float)) or native <= 0:
+            errors.append(
+                f"الطبقة «{layer.get('key')}» بلا دقة أصلية معلنة (nativeResolutionDeg). "
+                "الدقة التي حُسبت عليها الطبقة لا تُستنتج من شبكة الحزمة."
+            )
+        elif cell and native < cell * (1 - 1e-9):
+            errors.append(
+                f"الطبقة «{layer.get('key')}» تدّعي دقة أدق من شبكة الحزمة: "
+                f"{native}° على خلية {cell}°."
+            )
     kinds = {layer.get("kind") for layer in layers}
     if "potential" not in kinds:
         errors.append("الحزمة بلا طبقة أولوية.")
@@ -210,6 +398,8 @@ def validate_package(package: dict[str, Any]) -> list[str]:
     if not isinstance(baseline.get("count"), int) or baseline.get("count") < 0:
         errors.append("سجل الآبار غير صالح.")
     errors.extend(grid_consistency_errors(payload))
+    errors.extend(wells_errors(payload))
+    errors.extend(score_errors(payload))
 
     coverage = payload.get("coverage")
     if coverage is not None:

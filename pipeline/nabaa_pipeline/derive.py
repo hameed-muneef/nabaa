@@ -38,14 +38,15 @@ def _meters_per_deg(lat: float) -> tuple[float, float]:
 
 
 def _window_slice(grid: HgtGrid, win: Window) -> tuple[int, int, int, int]:
-    south_tile = int(grid.tile[1:3])
-    west_tile = int(grid.tile[4:7])
-    row0 = int(round((south_tile + 1 - win.north) * (grid.size - 1)))
-    row1 = int(round((south_tile + 1 - win.south) * (grid.size - 1)))
-    col0 = int(round((win.west - west_tile) * (grid.size - 1)))
-    col1 = int(round((win.east - west_tile) * (grid.size - 1)))
-    if row0 < 0 or col0 < 0 or row1 >= grid.size or col1 >= grid.size:
-        raise ValueError("حدود الحزمة تخرج عن ملف الارتفاع المحمّل.")
+    row0 = int(round((grid.north - win.north) / grid.deg_per_row))
+    row1 = int(round((grid.north - win.south) / grid.deg_per_row))
+    col0 = int(round((win.west - grid.west) / grid.deg_per_col))
+    col1 = int(round((win.east - grid.west) / grid.deg_per_col))
+    if row0 < 0 or col0 < 0 or row1 >= grid.rows or col1 >= grid.cols:
+        raise ValueError(
+            f"حدود الحزمة تخرج عن شبكة الارتفاع المحمّلة: الصفوف {row0}–{row1} من {grid.rows}، "
+            f"والأعمدة {col0}–{col1} من {grid.cols}."
+        )
     return row0, row1, col0, col1
 
 
@@ -64,7 +65,7 @@ def mean_elevation(grid: HgtGrid, win: Window) -> list[float]:
             total = 0
             count = 0
             for rr in range(r0, r1):
-                base = rr * grid.size
+                base = rr * grid.cols
                 for cc in range(c0, c1):
                     total += grid.values[base + cc]
                     count += 1

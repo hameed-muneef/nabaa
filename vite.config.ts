@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -7,6 +7,24 @@ import { VitePWA } from 'vite-plugin-pwa';
 // The single source of the app version is package.json, injected at build time.
 const appVersion = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8'))
   .version as string;
+
+/**
+ * الحزمة الافتراضية وحدها تُحفظ مسبقًا: أول تشغيل ينزّل منطقة واحدة، والباقي
+ * يأتي عند فتحه ويُحفظ بالتراكم. القائمة من ملف واحد لا من كل ما في المجلد،
+ * لأن precache لكل المناطق ينمو مع كل منطقة نضيفها بلا سقف.
+ */
+const packagesDir = resolve(process.cwd(), 'public/packages');
+const packageFiles = existsSync(packagesDir)
+  ? readdirSync(packagesDir).filter((name) => name.endsWith('.nabaa.json'))
+  : [];
+const DEFAULT_PACKAGE_FILE =
+  process.env.VITE_DEFAULT_PACKAGE_FILE ?? 'sanaa-basin-01.nabaa.json';
+if (packageFiles.length > 0 && !packageFiles.includes(DEFAULT_PACKAGE_FILE)) {
+  throw new Error(
+    `الحزمة الافتراضية المحفوظة مسبقًا غير موجودة: ${DEFAULT_PACKAGE_FILE}. ` +
+      `المتاح: ${packageFiles.join(', ')}. اضبط VITE_DEFAULT_PACKAGE_FILE.`,
+  );
+}
 
 export default defineConfig({
   // نسبي: نفس البناء يعمل على جذر النطاق وداخل مجلد فرعي (GitHub Pages أو أي مضيف ثابت).
@@ -40,10 +58,24 @@ export default defineConfig({
       workbox: {
         // ما يجب أن يعمل بلا شبكة: هيكل التطبيق، وحزمة المنطقة، وطبقاتها المتجهة والصورية.
         // صور القمر الصناعي والخرائط الأساسية ليست هنا: تأتي من الشبكة وتُحفظ بالتراكم أدناه.
-        globPatterns: ['**/*.{js,css,html,svg,woff,woff2}', 'packages/*.nabaa.json', 'layers/*', 'templates/*'],
+        globPatterns: ['**/*.{js,css,html,svg,woff,woff2}', 'layers/*', 'templates/*'],
+        // حزمة واحدة فقط تُحفظ مسبقًا؛ غيرها يُجلب عند فتحه ويُحفظ بالتراكم أدناه.
+        additionalManifestEntries: packageFiles.includes(DEFAULT_PACKAGE_FILE)
+          ? [{ url: `packages/${DEFAULT_PACKAGE_FILE}`, revision: null }]
+          : [],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallbackDenylist: [/\/api\//],
         runtimeCaching: [
+          {
+            // حزمة منطقة فُتحت مرة: تبقى على الجهاز، فلا تُنزّل مرتين.
+            urlPattern: /\/packages\/[^/]+\.nabaa\.json$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'nabaa-packages',
+              expiration: { maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
           {
             // آبار المراجعة: الشبكة أولًا، وآخر ما وصل يُخدَم عند انقطاعها.
             urlPattern: /\/api\/v1\//,

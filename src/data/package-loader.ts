@@ -47,6 +47,7 @@ function validateLayers(
   raw: unknown,
   width: number,
   height: number,
+  cellSizeDeg: number,
   errors: string[],
 ): LayerMeta[] {
   if (!Array.isArray(raw)) {
@@ -89,6 +90,15 @@ function validateLayers(
       errors.push(`الطبقة «${key}» فيها ${values.length} خلية والمتوقع ${width * height}.`);
       continue;
     }
+    const native = entry.nativeResolutionDeg;
+    if (typeof native !== 'number' || native <= 0) {
+      errors.push(
+        `الطبقة «${key}» بلا دقة أصلية معلنة: الدقة لا تُستنتج من شبكة الحزمة، ` +
+          'فطبقة مُعاد معاينتها كانت ستعلن دقة الشبكة.',
+      );
+    } else if (cellSizeDeg > 0 && native < cellSizeDeg * (1 - 1e-9)) {
+      errors.push(`الطبقة «${key}» تدّعي دقة أدق من شبكة الحزمة (${native}° على ${cellSizeDeg}°).`);
+    }
     layers.push({
       key,
       labelAr: typeof labelAr === 'string' ? labelAr : key,
@@ -97,6 +107,7 @@ function validateLayers(
       sourceDate: typeof sourceDate === 'string' ? sourceDate : '',
       ...(typeof entry.gaps === 'string' ? { gaps: entry.gaps } : {}),
       ...(typeof entry.basis === 'string' ? { basis: entry.basis as LayerBasis } : {}),
+      nativeResolutionDeg: typeof native === 'number' ? native : 0,
       values,
     });
   }
@@ -152,7 +163,8 @@ export function parsePackage(raw: unknown): LoadResult {
     errors.push('شبكة الحزمة غير صالحة.');
   }
 
-  const layers = width > 0 && height > 0 ? validateLayers(p.layers, width, height, errors) : [];
+  const layers =
+    width > 0 && height > 0 ? validateLayers(p.layers, width, height, cellSizeDeg, errors) : [];
   if (layers.length > 0) {
     if (!layers.some((layer) => layer.kind === 'potential')) {
       errors.push('الحزمة بلا طبقة أولوية (potential).');
@@ -165,6 +177,104 @@ export function parsePackage(raw: unknown): LoadResult {
   const wellBaseline = isRecord(p.wellBaseline) ? p.wellBaseline : null;
   if (!wellBaseline || typeof wellBaseline.count !== 'number' || wellBaseline.count < 0) {
     errors.push('سجل الآبار في الحزمة غير صالح.');
+  }
+
+  const wells = isRecord(p.wells) ? p.wells : null;
+  if (wells) {
+    const points = Array.isArray(wells.points) ? wells.points : [];
+    if (typeof wells.count !== 'number' || wells.count !== points.length) {
+      errors.push('كتلة الآبار بعدد نقاط مخالف لعددها المعلن.');
+    }
+    const resolvedStatuses = Array.isArray(wells.resolvedStatuses) ? wells.resolvedStatuses : [];
+    if (resolvedStatuses.length === 0) {
+      errors.push('كتلة الآبار بلا تعريف لما يُعدّ محلولًا.');
+    }
+    if (typeof wells.gaps !== 'string' || wells.gaps.trim() === '') {
+      errors.push('كتلة الآبار بلا سطر فجوات.');
+    }
+    let resolved = 0;
+    for (const point of points) {
+      if (!isRecord(point) || typeof point.id !== 'string' || point.id === '') {
+        errors.push('كتلة الآبار فيها نقطة بلا معرّف.');
+        break;
+      }
+      const lat = typeof point.lat === 'number' ? point.lat : Number.NaN;
+      const lon = typeof point.lon === 'number' ? point.lon : Number.NaN;
+      const outside =
+        Number.isFinite(lat) &&
+        Number.isFinite(lon) &&
+        typeof bbox?.south === 'number' &&
+        typeof bbox?.north === 'number' &&
+        typeof bbox?.west === 'number' &&
+        typeof bbox?.east === 'number' &&
+        (lat < bbox.south || lat > bbox.north || lon < bbox.west || lon > bbox.east);
+      if (Number.isNaN(lat) || Number.isNaN(lon) || outside) {
+        errors.push(`كتلة الآبار فيها نقطة خارج الحدود: ${point.id}.`);
+        break;
+      }
+      if (typeof point.wellType !== 'string' || point.wellType === '') {
+        errors.push(`كتلة الآبار فيها نوع بئر فارغ: ${point.id}.`);
+        break;
+      }
+      if (typeof point.status !== 'string' || point.status === '') {
+        errors.push(`كتلة الآبار فيها حالة فارغة: ${point.id}.`);
+        break;
+      }
+      if (typeof point.statusSource !== 'string' || point.statusSource === '') {
+        errors.push(`كتلة الآبار فيها نقطة بلا مصدر للحالة: ${point.id}.`);
+        break;
+      }
+      if (resolvedStatuses.includes(point.status)) resolved += 1;
+    }
+    if (typeof wells.resolvedCount === 'number' && wells.resolvedCount !== resolved) {
+      errors.push('كتلة الآبار: عدد النقاط المحلولة المعلن لا يطابق نقاطها.');
+    }
+    if (wellBaseline && wells.resolvedCount !== wellBaseline.count) {
+      errors.push('سجل الآبار لا يساوي عدد النقاط المحلولة في الكتلة.');
+    }
+  }
+
+  const score = isRecord(p.score) ? p.score : null;
+  if (score) {
+    const provenance = isRecord(score.provenance) ? score.provenance : null;
+    const coverage = isRecord(score.coverage) ? score.coverage : null;
+    const values = isRecord(score.values) ? score.values : null;
+    if (score.instrument !== 'refit_logistic' && score.instrument !== 'hand_weighted_index') {
+      errors.push('سطح الدرجة بلا أداة قياس معروفة.');
+    }
+    if (!provenance || !Array.isArray(provenance.factors) || provenance.factors.length === 0) {
+      errors.push('سطح الدرجة بلا قائمة عوامل.');
+    }
+    if (!provenance || !isRecord(provenance.weights)) {
+      errors.push('سطح الدرجة بلا أوزان معلنة.');
+    }
+    const standardisation = provenance && isRecord(provenance.standardisation) ? provenance.standardisation : null;
+    if (!standardisation || !isRecord(standardisation.mean) || !isRecord(standardisation.sd)) {
+      errors.push('سطح الدرجة بلا تعيير مدخلاته (متوسط وانحراف لكل عامل).');
+    }
+    if (!values || values.unit !== 'rank-index-0-100' || values.notProbability !== true) {
+      errors.push('سطح الدرجة بوحدة قيمة غير معلنة أو يُقرأ كاحتمال.');
+    }
+    if (!coverage || typeof coverage.missingShare !== 'number') {
+      errors.push('سطح الدرجة بلا نسبة خلايا فارغة معلنة.');
+    } else if (coverage.missingShare > 0.02) {
+      errors.push(`سطح الدرجة ناقص: ${(coverage.missingShare * 100).toFixed(1)}% بلا قيمة.`);
+    }
+    if (!coverage || typeof coverage.nativeResolutionDeg !== 'number' || coverage.nativeResolutionDeg <= 0) {
+      errors.push('سطح الدرجة بلا دقة أصلية معلنة.');
+    }
+    if (!coverage || typeof coverage.resampling !== 'string' || coverage.resampling === '') {
+      errors.push('سطح الدرجة لا يقول كيف أُعيدت معاينته.');
+    }
+    const cuts = Array.isArray(score.rankCuts) ? score.rankCuts : [];
+    if (cuts.length !== 2 || !cuts.every((cut) => typeof cut === 'number')) {
+      errors.push('سطح الدرجة بلا قطعتي رتبة معلنتين.');
+    }
+    if (wells && score.instrument && provenance && provenance.kind !== 'six-factor-refit') {
+      errors.push('الحزمة تحمل نتيجة آبار وسطحها ليس من الستة عوامل.');
+    }
+  } else if (wells) {
+    errors.push('الحزمة تحمل نتيجة آبار بلا سطح درجة.');
   }
 
   const wellsReference = isRecord(p.wellsReference) ? p.wellsReference : null;

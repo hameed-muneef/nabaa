@@ -10,14 +10,25 @@ export const DEMO_PACKAGE_URL = `${BASE}packages/ye-demo-01.nabaa.json`;
 /** حزمة حقيقية مبنية من SRTM وGLiM بخط الإنتاج في pipeline/. */
 export const REAL_PACKAGE_URL = `${BASE}packages/ye-highlands-01.nabaa.json`;
 
+/** حزمة حوض صنعاء: سطح النموذج (ستة عوامل) وكتلة الآبار ذات النتيجة. */
+export const SANAA_PACKAGE_URL = `${BASE}packages/sanaa-basin-01.nabaa.json`;
+
 /** حزمة حوض عمران التجريبي: SRTM وSentinel-2 وSentinel-1 وCHIRPS وGLiM. */
 export const AMRAN_PACKAGE_URL = `${BASE}packages/amran_khamir_kharif_banisuraim.nabaa.json`;
 
 const PACKAGES: Record<string, string> = {
   demo: DEMO_PACKAGE_URL,
   real: REAL_PACKAGE_URL,
+  sanaa: SANAA_PACKAGE_URL,
   amran: AMRAN_PACKAGE_URL,
 };
+
+/**
+ * الحزمة الافتراضية هي حوض صنعاء: هي المنطقة التي فيها نتيجة آبار وسطح من
+ * النموذج. تُحفظ مسبقًا وحدها (vite.config.ts)؛ غيرها يُجلب عند فتحه ويُحفظ
+ * بالتراكم، فالتشغيل الأول ينزّل منطقة واحدة.
+ */
+export const DEFAULT_PACKAGE_KEY = 'sanaa';
 
 /**
  * الافتراضي صار الحزمة الحقيقية المبنية من SRTM وGLiM، لأن التطبيق صار يعمل على
@@ -31,7 +42,8 @@ const PACKAGES: Record<string, string> = {
 export function packageUrl(): string {
   const fromQuery =
     typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('package');
-  const key = fromQuery ?? (import.meta.env.VITE_PACKAGE as string | undefined) ?? 'real';
+  const key =
+    fromQuery ?? (import.meta.env.VITE_PACKAGE as string | undefined) ?? DEFAULT_PACKAGE_KEY;
   if (PACKAGES[key]) return PACKAGES[key];
   // معرّف منطقة صالح: حروف لاتينية صغيرة وأرقام وشرطة. لا مسارات ولا نقاط.
   if (/^[a-z0-9][a-z0-9_-]{2,63}$/.test(key)) return `${BASE}packages/${key}.nabaa.json`;
