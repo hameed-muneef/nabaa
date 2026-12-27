@@ -5,8 +5,8 @@
   "schema_version": 1,
   "package_version": "2026-12-27-refit-logistic",
   "built_at": "2026-12-27T00:00:00Z",
-  "checksum": "038708614594336cc4f267162a5d443229bed190bb960c4ac0b979981e82b32d",
-  "bytes": 4566906,
+  "checksum": "203e620dc6cc1ea688bf5e524c53f29f48696983331c12fd7203b2cd01174305",
+  "bytes": 4577392,
   "bbox": {
     "west": 43.98,
     "south": 15.09,
@@ -60,12 +60,51 @@
           "blank": 674
         },
         "depthBins": {
-          "lt100": 4971,
+          "lt100": 0,
           "100-200": 0,
-          "200-400": 3,
-          "gt400": 1
+          "200-400": 0,
+          "gt400": 0
         },
-        "depthUnbinned": 2612
+        "depthUnbinned": 7587,
+        "statusByDepth": {
+          "dry": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "operating": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "abandoned": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "intermittent": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "blank": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          }
+        },
+        "statusByDepthUnbinned": {
+          "dry": 1358,
+          "operating": 3822,
+          "abandoned": 1096,
+          "intermittent": 637,
+          "blank": 674
+        }
       },
       "bore": {
         "count": 6031,
@@ -77,12 +116,51 @@
           "blank": 1217
         },
         "depthBins": {
-          "lt100": 152,
-          "100-200": 1136,
-          "200-400": 1935,
-          "gt400": 130
+          "lt100": 0,
+          "100-200": 0,
+          "200-400": 0,
+          "gt400": 0
         },
-        "depthUnbinned": 2678
+        "depthUnbinned": 6031,
+        "statusByDepth": {
+          "dry": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "operating": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "abandoned": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "intermittent": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "blank": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          }
+        },
+        "statusByDepthUnbinned": {
+          "dry": 156,
+          "operating": 3474,
+          "abandoned": 1176,
+          "intermittent": 8,
+          "blank": 1217
+        }
       },
       "dug_bore": {
         "count": 364,
@@ -94,12 +172,51 @@
           "blank": 38
         },
         "depthBins": {
-          "lt100": 104,
-          "100-200": 110,
-          "200-400": 12,
+          "lt100": 0,
+          "100-200": 0,
+          "200-400": 0,
           "gt400": 0
         },
-        "depthUnbinned": 138
+        "depthUnbinned": 364,
+        "statusByDepth": {
+          "dry": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "operating": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "abandoned": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "intermittent": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "blank": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          }
+        },
+        "statusByDepthUnbinned": {
+          "dry": 31,
+          "operating": 212,
+          "abandoned": 81,
+          "intermittent": 2,
+          "blank": 38
+        }
       },
       "monitoring": {
         "count": 93,
@@ -111,12 +228,51 @@
           "blank": 87
         },
         "depthBins": {
-          "lt100": 12,
-          "100-200": 4,
-          "200-400": 7,
+          "lt100": 0,
+          "100-200": 0,
+          "200-400": 0,
           "gt400": 0
         },
-        "depthUnbinned": 70
+        "depthUnbinned": 93,
+        "statusByDepth": {
+          "dry": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "operating": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "abandoned": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "intermittent": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "blank": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          }
+        },
+        "statusByDepthUnbinned": {
+          "dry": 0,
+          "operating": 3,
+          "abandoned": 2,
+          "intermittent": 1,
+          "blank": 87
+        }
       },
       "other": {
         "count": 24,
@@ -133,7 +289,46 @@
           "200-400": 0,
           "gt400": 0
         },
-        "depthUnbinned": 24
+        "depthUnbinned": 24,
+        "statusByDepth": {
+          "dry": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "operating": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "abandoned": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "intermittent": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          },
+          "blank": {
+            "lt100": 0,
+            "100-200": 0,
+            "200-400": 0,
+            "gt400": 0
+          }
+        },
+        "statusByDepthUnbinned": {
+          "dry": 0,
+          "operating": 0,
+          "abandoned": 0,
+          "intermittent": 0,
+          "blank": 24
+        }
       }
     },
     "depth_bins": [
@@ -142,7 +337,46 @@
       "200-400",
       "gt400"
     ],
-    "depth_source": "تبويب العمق من سجل قديم، مربوط بالإحداثيات إلى أربع منازل"
+    "depth_source": "لا تبويب عمق متاح لهذه المنطقة",
+    "bore_status_by_depth": {
+      "dry": {
+        "lt100": 0,
+        "100-200": 0,
+        "200-400": 0,
+        "gt400": 0
+      },
+      "operating": {
+        "lt100": 0,
+        "100-200": 0,
+        "200-400": 0,
+        "gt400": 0
+      },
+      "abandoned": {
+        "lt100": 0,
+        "100-200": 0,
+        "200-400": 0,
+        "gt400": 0
+      },
+      "intermittent": {
+        "lt100": 0,
+        "100-200": 0,
+        "200-400": 0,
+        "gt400": 0
+      },
+      "blank": {
+        "lt100": 0,
+        "100-200": 0,
+        "200-400": 0,
+        "gt400": 0
+      }
+    },
+    "bore_status_by_depth_unbinned": {
+      "dry": 156,
+      "operating": 3474,
+      "abandoned": 1176,
+      "intermittent": 8,
+      "blank": 1217
+    }
   },
   "score": {
     "kind": "six-factor-refit",

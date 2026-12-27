@@ -111,6 +111,15 @@ def good_payload() -> dict:
                                      "intermittent": 0, "blank": 0},
                     "depthBins": {"lt100": 3, "100-200": 0, "200-400": 0, "gt400": 0},
                     "depthUnbinned": 0,
+                    "statusByDepth": {
+                        "dry": {"lt100": 2, "100-200": 0, "200-400": 0, "gt400": 0},
+                        "operating": {"lt100": 1, "100-200": 0, "200-400": 0, "gt400": 0},
+                        "abandoned": {"lt100": 0, "100-200": 0, "200-400": 0, "gt400": 0},
+                        "intermittent": {"lt100": 0, "100-200": 0, "200-400": 0, "gt400": 0},
+                        "blank": {"lt100": 0, "100-200": 0, "200-400": 0, "gt400": 0},
+                    },
+                    "statusByDepthUnbinned": {"dry": 0, "operating": 0, "abandoned": 0,
+                                              "intermittent": 0, "blank": 0},
                 }
             },
             "depthBins": ["lt100", "100-200", "200-400", "gt400"],

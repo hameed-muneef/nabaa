@@ -76,6 +76,39 @@ describe('wellsNearby', () => {
     expect(bins.unbinned).toBeGreaterThan(0);
   });
 
+  it('cross-tabulates bore status against depth and sums to the bore count', () => {
+    const got = wellsNearby(pkg, POINT, R)!;
+    let total = 0;
+    for (const status of Object.keys(got.boreStatusByDepth)) {
+      const row = got.boreStatusByDepth[status] ?? {};
+      const rowSum =
+        (row.lt100 ?? 0) + (row['100-200'] ?? 0) + (row['200-400'] ?? 0) + (row.gt400 ?? 0) +
+        (got.boreStatusUnbinned[status] ?? 0);
+      const declared = block.byType.bore!.statusCounts[status] ?? 0;
+      expect(rowSum, status).toBeLessThanOrEqual(declared);
+      total += rowSum;
+    }
+    expect(total).toBe(got.byType.bore);
+  });
+
+  it('shows shallow bores failing more often than deep ones, when depth is present', () => {
+    const got = wellsNearby(pkg, POINT, R)!;
+    // بلا تبويب عمق في الحزمة لا يُدّعى شيء عن العمق.
+    if (got.boreDepth.unbinned === got.byType.bore) return;
+    const resolved = (row: Record<string, number>) =>
+      (row.dry ?? 0) + (row.operating ?? 0);
+    const dryRow = got.boreStatusByDepth.dry ?? {};
+    const opRow = got.boreStatusByDepth.operating ?? {};
+    const shallowDry = dryRow.lt100 ?? 0;
+    const shallow = shallowDry + (opRow.lt100 ?? 0);
+    const deepDry = dryRow.gt400 ?? 0;
+    const deep = deepDry + (opRow.gt400 ?? 0);
+    if (shallow === 0 || deep === 0) return;
+    expect(shallowDry / resolved({ dry: shallowDry, operating: shallow - shallowDry })).toBeGreaterThan(
+      deepDry / resolved({ dry: deepDry, operating: deep - deepDry }),
+    );
+  });
+
   it('returns null for a package with no wells block', () => {
     const withoutWells = {
       ...pkg,

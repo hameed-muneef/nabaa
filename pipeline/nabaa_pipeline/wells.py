@@ -202,11 +202,24 @@ def build_block(
                 depth_bins[point["depthClass"]] += 1
             else:
                 unbinned += 1
+        # جدول الحالة × تبويب العمق: ادعاء «الضحل يفشل أكثر» جدول تقاطعي لا
+        # مجموعان منفصلان. خمس حالات × خمسة تبويبات، زائد ما لا تبويب له.
+        status_by_depth = {
+            status: {name: 0 for name in DEPTH_BINS} for status in ALL_STATUSES
+        }
+        status_unbinned = {status: 0 for status in ALL_STATUSES}
+        for point in subset:
+            if point["depthClass"] in DEPTH_BINS:
+                status_by_depth[point["status"]][point["depthClass"]] += 1
+            else:
+                status_unbinned[point["status"]] += 1
         by_type[well_type] = {
             "count": len(subset),
             "statusCounts": status_counts,
             "depthBins": depth_bins,
             "depthUnbinned": unbinned,
+            "statusByDepth": status_by_depth,
+            "statusByDepthUnbinned": status_unbinned,
         }
         type_counts[well_type] = len(subset)
 

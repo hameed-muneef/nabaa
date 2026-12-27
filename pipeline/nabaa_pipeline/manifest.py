@@ -194,6 +194,10 @@ def build_manifest(package_path: str, context_path: str | None = None) -> dict[s
         wells["by_type"] = dict(block.get("byType") or {})
         wells["depth_bins"] = list(block.get("depthBins") or [])
         wells["depth_source"] = block.get("depthSource")
+        wells["bore_status_by_depth"] = (block.get("byType") or {}).get("bore", {}).get("statusByDepth")
+        wells["bore_status_by_depth_unbinned"] = (
+            (block.get("byType") or {}).get("bore", {}).get("statusByDepthUnbinned")
+        )
 
     manifest: dict[str, Any] = {
         "manifest_note": DERIVED_NOTE,

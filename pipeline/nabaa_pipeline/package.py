@@ -281,6 +281,16 @@ def wells_errors(payload: dict[str, Any]) -> list[str]:
         for name in bins:
             if name not in DEPTH_BINS:
                 errors.append(f"كتلة الآبار: تبويب عمق غير معروف {name!r}.")
+        cross = block.get("statusByDepth") or {}
+        cross_unbinned = block.get("statusByDepthUnbinned") or {}
+        declared_status = block.get("statusCounts") or {}
+        for status in declared_status:
+            row_total = sum((cross.get(status) or {}).values()) + (cross_unbinned.get(status) or 0)
+            if row_total != declared_status.get(status):
+                errors.append(
+                    f"كتلة الآبار: جدول الحالة×العمق للنوع {well_type} لا يجمع إلى عدّ الحالة {status}."
+                )
+                break
     baseline = payload.get("wellBaseline") or {}
     if isinstance(baseline.get("count"), int) and baseline["count"] != resolved:
         errors.append(

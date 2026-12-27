@@ -183,8 +183,8 @@
       "system": "volcanic-highlands",
       "packageVersion": "2026-12-27-refit-logistic",
       "file": "sanaa-basin-01.nabaa.json",
-      "bytes": 4566906,
-      "checksum": "038708614594336cc4f267162a5d443229bed190bb960c4ac0b979981e82b32d",
+      "bytes": 4577392,
+      "checksum": "203e620dc6cc1ea688bf5e524c53f29f48696983331c12fd7203b2cd01174305",
       "builtAt": "2026-12-27T00:00:00Z",
       "sample": false,
       "bbox": {
@@ -205,8 +205,7 @@
           "kind": "potential",
           "source": "نموذج الأولوية: انحدار لوجستي مُعاد ضبطه على 5180 نتيجة؛ سطح على شبكة الحزمة",
           "sourceDate": "2026-12-27",
-          "gaps": "درجة النموذج على شبكة الحزمة: rainfall -1.09944 + seasonality 0.237017 + elevation 1.02587 + slope -0.851162 + lineament_density -0.427412 + rock -0.103279. سطح من النموذج على شبكة الحزمة، لا اشتقاق تضاريسي.",
-          "nativeResolutionDeg": 0.005
+          "gaps": "درجة النموذج على شبكة الحزمة: rainfall -1.09944 + seasonality 0.237017 + elevation 1.02587 + slope -0.851162 + lineament_density -0.427412 + rock -0.103279. سطح من النموذج على شبكة الحزمة، لا اشتقاق تضاريسي."
         },
         {
           "key": "rock-class",
@@ -214,8 +213,7 @@
           "kind": "factor",
           "source": "GLiM v1.0 first-level lithological classes, Hartmann & Moosdorf 2012, 1:3,750,000",
           "sourceDate": "2012-09-12",
-          "gaps": "مجموعة صخرية عريضة لا تكوين مسمّى: GLiM بمقياس 1:3,750,000 يقول «صخور رسوبية كربوناتية» ولا يقول «حجر عمران الجيري». الرمز من التسليم على شبكة 0.005°، معاين بأقرب جار على شبكة الحزمة.",
-          "nativeResolutionDeg": 0.005
+          "gaps": "مجموعة صخرية عريضة لا تكوين مسمّى: GLiM بمقياس 1:3,750,000 يقول «صخور رسوبية كربوناتية» ولا يقول «حجر عمران الجيري». الرمز من التسليم على شبكة 0.005°، معاين بأقرب جار على شبكة الحزمة."
         },
         {
           "key": "geology",
@@ -223,8 +221,7 @@
           "kind": "factor",
           "source": "GLiM v1.0 first-level lithological classes, Hartmann & Moosdorf 2012, 1:3,750,000؛ درجات الملاءمة لكل صنف منقولة عن تربيط التسليم",
           "sourceDate": "2012-09-12",
-          "gaps": "ملاءمة مجموعة صخرية لا خصائص تكوين: GLiM بمقياس 1:3,750,000 يعطي مجموعات عريضة، ودرجة كل مجموعة (رواسب غير متماسكة 1.0، بازلت 0.4، متحولة 0.1) اختيار منهجي لا قياس غلّة. الطبقة مشتقة من أصناف rock-class نفسها، ومقياسها 0.005°.",
-          "nativeResolutionDeg": 0.005
+          "gaps": "ملاءمة مجموعة صخرية لا خصائص تكوين: GLiM بمقياس 1:3,750,000 يعطي مجموعات عريضة، ودرجة كل مجموعة (رواسب غير متماسكة 1.0، بازلت 0.4، متحولة 0.1) اختيار منهجي لا قياس غلّة. الطبقة مشتقة من أصناف rock-class نفسها، ومقياسها 0.005°."
         },
         {
           "key": "elevation",
@@ -232,8 +229,7 @@
           "kind": "factor",
           "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E043.hgt.gz",
           "sourceDate": "2026-12-27",
-          "gaps": "متوسط ارتفاع الخلية من شبكة 1 ثانية قوسية. ارتفاع لا منسوب ماء: لا يقول شيئًا عن عمق الماء ولا عن الطبقة الحاملة.",
-          "nativeResolutionDeg": 0.0014987080103359312
+          "gaps": "متوسط ارتفاع الخلية من شبكة 1 ثانية قوسية. ارتفاع لا منسوب ماء: لا يقول شيئًا عن عمق الماء ولا عن الطبقة الحاملة."
         },
         {
           "key": "slope",
@@ -241,8 +237,7 @@
           "kind": "factor",
           "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E043.hgt.gz",
           "sourceDate": "2026-12-27",
-          "gaps": "متوسط انحدار الخلية من شبكة 1 ثانية قوسية، لا قياس ميداني.",
-          "nativeResolutionDeg": 0.0014987080103359312
+          "gaps": "متوسط انحدار الخلية من شبكة 1 ثانية قوسية، لا قياس ميداني."
         },
         {
           "key": "relief",
@@ -250,8 +245,7 @@
           "kind": "factor",
           "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E043.hgt.gz",
           "sourceDate": "2026-12-27",
-          "gaps": "أعلى ناقص أدنى ارتفاع في نافذة 5×5 خلايا حول الخلية.",
-          "nativeResolutionDeg": 0.0014987080103359312
+          "gaps": "أعلى ناقص أدنى ارتفاع في نافذة 5×5 خلايا حول الخلية."
         },
         {
           "key": "terrain-hazard",
@@ -259,8 +253,7 @@
           "kind": "mask",
           "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E043.hgt.gz",
           "sourceDate": "2026-12-27",
-          "gaps": "حجب تضاريسي فقط (انحدار ≥ 20°). لا يمثل هبوطًا أرضيًا ولا خطرًا جيولوجيًا.",
-          "nativeResolutionDeg": 0.0014987080103359312
+          "gaps": "حجب تضاريسي فقط (انحدار ≥ 20°). لا يمثل هبوطًا أرضيًا ولا خطرًا جيولوجيًا."
         }
       ],
       "stats": {
@@ -281,56 +274,6 @@
           "severe": 11732,
           "warning": 24304
         }
-      },
-      "rockClasses": {
-        "3": {
-          "class": "pa",
-          "nameAr": "صخور نارية جوفية حمضية",
-          "nameEn": "Acid plutonic rocks"
-        },
-        "4": {
-          "class": "pb",
-          "nameAr": "صخور نارية جوفية قاعدية",
-          "nameEn": "Basic plutonic rocks"
-        },
-        "5": {
-          "class": "pi",
-          "nameAr": "صخور نارية جوفية متوسطة",
-          "nameEn": "Intermediate plutonic rocks"
-        },
-        "8": {
-          "class": "sm",
-          "nameAr": "صخور رسوبية مختلطة",
-          "nameEn": "Mixed sedimentary rocks"
-        },
-        "9": {
-          "class": "ss",
-          "nameAr": "صخور رسوبية سيليكاتية",
-          "nameEn": "Siliciclastic sedimentary rocks"
-        },
-        "10": {
-          "class": "su",
-          "nameAr": "رواسب غير متمماسكة",
-          "nameEn": "Unconsolidated sediments"
-        },
-        "11": {
-          "class": "va",
-          "nameAr": "صخور بركانية حمضية",
-          "nameEn": "Acid volcanic rocks"
-        },
-        "12": {
-          "class": "vb",
-          "nameAr": "صخور بركانية قاعدية (بازلت)",
-          "nameEn": "Basic volcanic rocks"
-        }
-      },
-      "elevation": {
-        "medianM": 2405,
-        "minM": 1558,
-        "maxM": 3583,
-        "cells": 180729,
-        "nativeResolutionDeg": 0.0014987080103359312,
-        "unit": "metres above sea level"
       }
     }
   ]

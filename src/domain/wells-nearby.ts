@@ -18,6 +18,9 @@ export interface DepthBins {
   readonly unbinned: number;
 }
 
+/** جدول الحالة × تبويب العمق للمناسيب: خمس حالات × خمسة تبويبات + ما لا تبويب له. */
+export type StatusByDepth = Readonly<Record<string, Readonly<Record<string, number>>>>;
+
 export interface WellsNearby {
   readonly radiusM: number;
   /** عدد المحفورة المحلولة (dry + operating) — مقام المعدل. */
@@ -28,6 +31,9 @@ export interface WellsNearby {
   readonly dryRate: number | null;
   readonly byType: Readonly<Record<string, number>>;
   readonly boreDepth: DepthBins;
+  /** الحالة × العمق للمناسيب داخل النطاق: منه يُقرأ «الضحل يفشل أكثر». */
+  readonly boreStatusByDepth: StatusByDepth;
+  readonly boreStatusUnbinned: Readonly<Record<string, number>>;
   readonly total: number;
 }
 
@@ -47,13 +53,20 @@ export function wellsNearby(pkg: RegionPackage, point: GeoPoint, radiusM: number
   const depths = block.codeTables.depthClasses;
   const byType: Record<string, number> = {};
   const boreDepth = { lt100: 0, '100-200': 0, '200-400': 0, gt400: 0, unbinned: 0 };
+  const boreStatusByDepth: Record<string, Record<string, number>> = {};
+  const boreStatusUnbinned: Record<string, number> = {};
+  for (const status of statuses) {
+    boreStatusByDepth[status] = {};
+    for (const bin of depths) boreStatusByDepth[status][bin] = 0;
+    boreStatusUnbinned[status] = 0;
+  }
   let dugResolved = 0;
   let dugDry = 0;
   let total = 0;
-  for (const row of block.points) {
-    if (!within(radiusM, point.lat, point.lon, { lat: row[0], lon: row[1] })) continue;
-    const type = types[row[2]] ?? 'other';
-    const status = statuses[row[3]] ?? 'blank';
+  for (const cell of block.points) {
+    if (!within(radiusM, point.lat, point.lon, { lat: cell[0], lon: cell[1] })) continue;
+    const type = types[cell[2]] ?? 'other';
+    const status = statuses[cell[3]] ?? 'blank';
     total += 1;
     byType[type] = (byType[type] ?? 0) + 1;
     if (type === 'dug' && (status === 'dry' || status === 'operating')) {
@@ -61,11 +74,15 @@ export function wellsNearby(pkg: RegionPackage, point: GeoPoint, radiusM: number
       if (status === 'dry') dugDry += 1;
     }
     if (type === 'bore') {
-      const depth = row[4] >= 0 ? (depths[row[4]] ?? '') : '';
+      const depth = cell[4] >= 0 ? (depths[cell[4]] ?? '') : '';
+      const row = boreStatusByDepth[status] ?? {};
+      boreStatusByDepth[status] = row;
       if (depth === 'lt100' || depth === '100-200' || depth === '200-400' || depth === 'gt400') {
         boreDepth[depth] += 1;
+        row[depth] = (row[depth] ?? 0) + 1;
       } else {
         boreDepth.unbinned += 1;
+        boreStatusUnbinned[status] = (boreStatusUnbinned[status] ?? 0) + 1;
       }
     }
   }
@@ -77,6 +94,8 @@ export function wellsNearby(pkg: RegionPackage, point: GeoPoint, radiusM: number
     dryRate: dugResolved > 0 ? Math.floor((100 * dugDry) / dugResolved + 0.5) : null,
     byType,
     boreDepth,
+    boreStatusByDepth,
+    boreStatusUnbinned,
     total,
   };
 }
