@@ -6,9 +6,16 @@
 
 from __future__ import annotations
 
+import base64
+import copy
 import hashlib
 import json
 import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from nabaa_pipeline.water_quality import check_decode  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 NWQ = os.path.join(ROOT, "public", "data", "national-water-quality.nwq.json")
@@ -116,3 +123,29 @@ def test_the_app_fetches_the_file_the_manifest_describes() -> None:
         source = handle.read()
     assert f"data/{manifest['file']}" in source
     assert manifest["precache"] is False
+
+
+def test_the_shipped_file_passes_its_own_decode_checks() -> None:
+    payload, _manifest, _raw = load()
+    assert check_decode(payload) == []
+
+
+def test_a_four_byte_read_is_caught() -> None:
+    # القراءة الخاطئة التي أنتجت «كلها في مأرب»: أربعة بايتات بدل خمسة، فينزاح
+    # كل ما بعدها. الأعداد تبقى معقولة، والفحص يجب أن يسقط.
+    payload, _manifest, _raw = load()
+    raw = base64.b64decode(payload["arrays"]["readings"])
+    squeezed = b"".join(raw[index * 5 : index * 5 + 4] for index in range(len(raw) // 5))
+    misread = copy.deepcopy(payload)
+    misread["arrays"]["readings"] = base64.b64encode(squeezed).decode("ascii")
+    failures = check_decode(misread)
+    assert any("خمسة لكل قراءة" in failure for failure in failures)
+    assert any("شريحة بئرها" in failure for failure in failures)
+
+
+def test_a_single_dropped_byte_is_caught() -> None:
+    payload, _manifest, _raw = load()
+    raw = base64.b64decode(payload["arrays"]["readings"])
+    shifted = copy.deepcopy(payload)
+    shifted["arrays"]["readings"] = base64.b64encode(raw[1:]).decode("ascii")
+    assert check_decode(shifted) != []

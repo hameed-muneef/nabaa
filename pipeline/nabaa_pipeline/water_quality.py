@@ -339,3 +339,87 @@ def write_manifest(nwq_path: str, manifest_path: str) -> dict[str, Any]:
         json.dump(manifest, handle, ensure_ascii=False, indent=2)
         handle.write("\n")
     return manifest
+
+
+def decode_readings(payload: dict[str, Any]) -> dict[str, Any]:
+    """يفكّ المصفوفات كما هي مشحونة: خمسة بايتات لكل قراءة.
+
+    القراءة الخاطئة الشائعة أربعة بايتات (مؤشّر وتوصيل) بإسقاط بايت السنة، فتنزاح
+    كل قراءة وتُنسب إلى بئر آخر. هذا الفكّ يعيد معه ما يكشف ذلك: انزياح الشريحة.
+    """
+    arrays = payload["arrays"]
+    lon_raw = base64.b64decode(arrays["lonE5"])
+    lat_raw = base64.b64decode(arrays["latE5"])
+    count_raw = base64.b64decode(arrays["readingCount"])
+    reading_raw = base64.b64decode(arrays["readings"])
+    lon = list(struct.unpack(f"<{len(lon_raw) // 4}i", lon_raw))
+    lat = list(struct.unpack(f"<{len(lat_raw) // 4}i", lat_raw))
+    counts = list(struct.unpack(f"<{len(count_raw) // 2}H", count_raw))
+    latest = [0] * len(lon)
+    slice_errors = 0
+    out_of_range = 0
+    year_min, year_max = 9999, 0
+    well = 0
+    remaining = counts[0] if counts else 0
+    for index in range(len(reading_raw) // 5):
+        well_index, ec, year_offset = struct.unpack_from("<HHB", reading_raw, index * 5)
+        if well_index != well:
+            slice_errors += 1
+        year = year_offset + YEAR_OFFSET
+        year_min = min(year_min, year)
+        year_max = max(year_max, year)
+        if well_index < len(latest):
+            if year > latest[well_index]:
+                latest[well_index] = year
+        else:
+            out_of_range += 1
+        remaining -= 1
+        while remaining == 0 and well + 1 < len(counts):
+            well += 1
+            remaining = counts[well]
+    return {
+        "lon": lon,
+        "lat": lat,
+        "counts": counts,
+        "readingBytes": len(reading_raw),
+        "latest": latest,
+        "sliceErrors": slice_errors,
+        "outOfRange": out_of_range,
+        "yearMin": year_min,
+        "yearMax": year_max,
+    }
+
+
+def check_decode(payload: dict[str, Any]) -> list[str]:
+    """الفحوص التي تكشف فكًّا خاطئًا. قائمة فارغة تعني أن الفكّ سليم."""
+    decoded = decode_readings(payload)
+    limits = payload["limits"]
+    failures: list[str] = []
+    if len(decoded["lon"]) != limits["wellCount"] or len(decoded["lat"]) != limits["wellCount"]:
+        failures.append("عدد الآبار في المصفوفات لا يساوي limits.wellCount")
+    if len(decoded["counts"]) != limits["wellCount"]:
+        failures.append("طول readingCount لا يساوي عدد الآبار")
+    if sum(decoded["counts"]) != limits["readingCount"]:
+        failures.append("مجموع readingCount لا يساوي limits.readingCount")
+    if decoded["readingBytes"] != 5 * limits["readingCount"]:
+        failures.append("بايتات القراءات ليست خمسة لكل قراءة: الفكّ يفترض سجلًا آخر")
+    if decoded["outOfRange"]:
+        failures.append(
+            f"{decoded['outOfRange']} قراءة بمؤشّر بئر خارج المدى: الفكّ أو المصفوفة تالفة"
+        )
+    if decoded["sliceErrors"]:
+        failures.append(
+            f"{decoded['sliceErrors']} قراءة لا تقع في شريحة بئرها: ترتيب المصفوفة أو الفكّ خاطئ"
+        )
+    if decoded["yearMax"] > YEAR_MAX or decoded["yearMin"] < YEAR_OFFSET:
+        failures.append(f"سنة خارج المدى: {decoded['yearMin']}..{decoded['yearMax']}")
+    non_zero = sum(1 for count in decoded["counts"] if count > 0)
+    if non_zero != limits["wellCount"]:
+        failures.append(f"آبار بلا قراءات: {limits['wellCount'] - non_zero}")
+    recent = [index for index, year in enumerate(decoded["latest"]) if year >= 2010]
+    if len(recent) != limits["recentWellCount"]:
+        failures.append(
+            f"عدد الآبار الحديثة من المصفوفات {len(recent)} لا يساوي recentWellCount "
+            f"{limits['recentWellCount']}"
+        )
+    return failures
