@@ -5,15 +5,22 @@
  * مفحوصة داخل حوض صنعاء لم يكن لأي منها بئر مسجّل على بعد 200 متر. فما يقال
  * هنا «آبار مراقبة» لا «آبار»، ولا يُدمج الملفان.
  *
- * ما يُحسب في الدائرة: عدد الآبار المراقبة، ووسيط كل القراءات (pooled) لا وسيط
- * وسائط الآبار، ووسيط سنوات القراءات نفسها، ومجموعة ما بعد 2010 ووسيطها.
+ * رقم البطاقة وسيط وسائط الآبار: لكل بئر مراقبة داخل الدائرة وسيطه هو، ثم وسيط
+ * تلك الوسائط. الوسيط المجمّع (كل القراءات) يُعاد أيضًا لأنه يوزن البئر بعدد
+ * زياراته، والزيارات ليست عشوائية. اللوحة تطبع الرقمين حين يفترقان، والتطبيق
+ * يقرّر من الرقمين لا من رقم محسوب مسبقًا.
  */
 
 export interface WaterQualityFile {
   readonly schemaVersion: number;
   readonly source: string;
   readonly unit: string;
+  readonly statistic: string;
   readonly choice: string;
+  readonly notes: {
+    readonly boundaries: string;
+    readonly recentClause: string;
+  };
   readonly limits: {
     readonly medianReadingYear: number | null;
     readonly recentYearThreshold: number;
@@ -37,14 +44,21 @@ export interface SalinitySummary {
   readonly radiusM: number;
   /** عدد الآبار المراقبة داخل الدائرة. */
   readonly wells: number;
-  /** عدد القراءات التي حُسب منها الوسيط. */
+  /** عدد القراءات داخل الدائرة، وهو مقام الوسيط المجمّع. */
   readonly readings: number;
-  readonly medianEc: number;
-  readonly medianYear: number;
+  /** رقم البطاقة: وسيط وسائط الآبار. */
+  readonly perWellMedianEc: number;
+  /** الرقم الثاني: وسيط كل القراءات المجمّعة. */
+  readonly pooledMedianEc: number;
+  /** وسيط سنوات الآبار التي دخلت الوسيط، لا سنوات كل القراءات. */
+  readonly perWellMedianYear: number;
+  readonly pooledMedianYear: number;
   /** آبار آخر قراءة لها 2010 أو بعدها. */
   readonly recentWells: number;
-  /** وسيط قراءات تلك الآبار، أو null إن لم توجد. */
-  readonly recentMedianEc: number | null;
+  /** وسيط وسائط الآبار الحديثة: رقم البطاقة للبند الحديث. */
+  readonly recentPerWellMedianEc: number | null;
+  /** وسيط كل القراءات الحديثة: الرقم الثاني للبند الحديث. */
+  readonly recentPooledMedianEc: number | null;
   /** أقل من عشرة آبار حديثة لا يكفي لطبع رقم حديث. */
   readonly recentUsable: boolean;
 }
@@ -146,36 +160,53 @@ export function salinityNearby(
   }
   if (inside.length === 0) return null;
 
-  const allEc: number[] = [];
-  const allYear: number[] = [];
-  const recentEc: number[] = [];
+  const perWellEc: number[] = [];
+  const perWellYear: number[] = [];
+  const pooledEc: number[] = [];
+  const pooledYear: number[] = [];
+  const recentPerWellEc: number[] = [];
+  const recentPooledEc: number[] = [];
   let recentWells = 0;
+
   for (const well of inside) {
     const from = data.offsets[well]!;
     const to = data.offsets[well + 1]!;
+    const wellEc: number[] = [];
+    const wellYear: number[] = [];
+    const wellRecentEc: number[] = [];
     let latestYear = 0;
     for (let index = from; index < to; index += 1) {
-      allEc.push(data.ec[index]!);
-      allYear.push(data.year[index]!);
-      if (data.year[index]! > latestYear) latestYear = data.year[index]!;
+      const value = data.ec[index]!;
+      const readingYear = data.year[index]!;
+      wellEc.push(value);
+      wellYear.push(readingYear);
+      pooledEc.push(value);
+      pooledYear.push(readingYear);
+      if (readingYear > latestYear) latestYear = readingYear;
+      if (readingYear >= RECENT_YEAR) wellRecentEc.push(value);
     }
+    perWellEc.push(median(wellEc));
+    perWellYear.push(median(wellYear));
     if (latestYear >= RECENT_YEAR) {
       recentWells += 1;
-      for (let index = from; index < to; index += 1) {
-        if (data.year[index]! >= RECENT_YEAR) recentEc.push(data.ec[index]!);
-      }
+      recentPerWellEc.push(median(wellRecentEc));
+      for (const value of wellRecentEc) recentPooledEc.push(value);
     }
   }
-  if (allEc.length === 0) return null;
+  if (pooledEc.length === 0) return null;
 
   return {
     radiusM,
     wells: inside.length,
-    readings: allEc.length,
-    medianEc: Math.round(median(allEc)),
-    medianYear: Math.round(median(allYear)),
+    readings: pooledEc.length,
+    perWellMedianEc: Math.round(median(perWellEc)),
+    pooledMedianEc: Math.round(median(pooledEc)),
+    perWellMedianYear: Math.round(median(perWellYear)),
+    pooledMedianYear: Math.round(median(pooledYear)),
     recentWells,
-    recentMedianEc: recentEc.length > 0 ? Math.round(median(recentEc)) : null,
+    recentPerWellMedianEc:
+      recentPerWellEc.length > 0 ? Math.round(median(recentPerWellEc)) : null,
+    recentPooledMedianEc: recentPooledEc.length > 0 ? Math.round(median(recentPooledEc)) : null,
     recentUsable: recentWells >= MIN_RECENT_WELLS,
   };
 }
@@ -185,7 +216,7 @@ export type WaterQualityLoad =
   | { readonly ok: false; readonly error: string };
 
 /**
- * يجلب الملف الوطني مرة واحدة ويحلّه. الملف ليس في التثبيت المسبق: 941 كيلوبايت
+ * يجلب الملف الوطني مرة واحدة ويحلّه. الملف ليس في التثبيت المسبق: 943 كيلوبايت
  * لا تُدفع في أول تشغيل لمن لا يسأل عن الملوحة، ويُحفظ بعد أول قراءة ليعمل بلا شبكة.
  */
 export async function fetchWaterQuality(

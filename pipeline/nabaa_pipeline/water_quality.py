@@ -11,7 +11,9 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
+import os
 import struct
 import urllib.parse
 import urllib.request
@@ -24,6 +26,10 @@ LAYER = (
 
 PAGE = 1000
 EC_MAX_UINT16 = 65_535
+STATISTIC = (
+    "وسيط وسائط الآبار: لكل بئر مراقبة وسيطه هو، ثم وسيط تلك الوسائط. "
+    "لا وسيط كل القراءات المجمّعة"
+)
 YEAR_OFFSET = 1900
 YEAR_MAX = 2155
 
@@ -155,11 +161,37 @@ def encode(aggregate_result: dict[str, Any]) -> dict[str, Any]:
         "schemaVersion": 1,
         "source": "NWRMIS water-quality layer (YEM_NWRMIS_WQ), public ArcGIS feature service",
         "unit": "microsiemens per centimetre",
+        "statistic": STATISTIC,
         "choice": (
-            "القراءات مشحونة صفًّا بصف: الوسيط داخل الدائرة وسيط كل القراءات "
-            "(pooled) لا وسيط وسائط الآبار. السنة المحسوبة هي وسيط سنوات القراءات "
-            "نفسها التي حُسب منها الوسيط."
+            "القراءات مشحونة صفًّا بصف لأن البطاقة تحتاج وسيطًا لكل بئر على حدة. "
+            + STATISTIC
+            + ". التجميع يوزن البئر بعدد زياراته، والزيارات ليست عشوائية: عند "
+            "13.13/45.38 (زنجبار) 381 بئرًا تعطي 2,780 وسيطًا للوسائط مقابل 3,770 "
+            "مجمّعًا، والفرق كله من الآبار التي زُيرت أكثر. والسنة تُحسب بالمثل: وسيط "
+            "سنوات الآبار التي دخلت الوسيط، لا وسيط سنوات كل القراءات. والرقم المجمّع "
+            "يبقى متاحًا كرقم ثانٍ بوسمه، ولا يُطبع بدل الأول."
         ),
+        "notes": {
+            "boundaries": (
+                "أي رقم محافظة في هذا الملف أو في وثيقة مشتقة منه يستخدم "
+                "geoBoundaries ADM1 (2017). مجموعة OCHA ADM1 توزّع الآبار على "
+                "المحافظات توزيعًا مختلفًا (تعز مثلًا تحمل عددًا مختلفًا من الآبار في "
+                "المجموعتين)، و34 بئرًا تقع خارج الحدود الإحدى والعشرين. "
+                "التطبيق لا يطبع اسم محافظة بجانب أي رقم."
+            ),
+            "recentClause": (
+                "بند 2010 يُفعّل في محافظتين فقط، ولا اتجاه يُدّعى في أي منهما. "
+                "أبين: 14 بئرًا حديثة، ولكل واحد منها قراءة قبل 2010 وأخرى بعده، "
+                "ووسيط الفروق داخل البئر الواحد +75 ميكروسيمنز لكل سنتيمتر (9 صاعدة، "
+                "4 هابطة، 1 ثابتة، والمدى -1,380 إلى +4,702). ووسيط القراءات الحديثة "
+                "6,000 الذي ظهر أول الأمر كان أثر إعادة الزيارة: بئر واحد (ABY_C171) "
+                "يحمل 333 قراءة بعد 2010 عند 6,000، وهو وحده يرفع الوسيط المجمّع. "
+                "المقارنة المزدوجة لا تُظهر حركة، فلا يُقال إن الملوحة ارتفعت في أبين. "
+                "مأرب: 1,284 بئرًا حديثة، لكن 1,280 منها بلا قراءة قبل 2010 أصلًا، "
+                "فالمقارنة المزدوجة تقف على 4 آبار (وسيط الفروق +214)، وهذا لا يكفي "
+                "لاتجاه. الخلاصة: الشبكة عادت إلى آبار أخرى، لا أن الماء تغيّر."
+            ),
+        },
         "limits": {
             "medianReadingYear": aggregate_result["medianYear"],
             "recentYearThreshold": 2010,
@@ -192,3 +224,35 @@ def build(path: str, rows: list[dict[str, Any]] | None = None) -> dict[str, Any]
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, ensure_ascii=False, separators=(",", ":"))
     return payload
+
+
+def write_manifest(nwq_path: str, manifest_path: str) -> dict[str, Any]:
+    """مانيفست يُقرأ من الملف نفسه: البايتات والبصمة والأعداد والإحصاء والملاحظات.
+
+    لا يُحرَّر بيد. اختبار على الملف المشحون يقارن بصمته ببصمة الملف، فانحراف
+    واحد منهما عن الآخر يسقط الاختبار بدل أن يُشحن رقم لا يقابل ملفه.
+    """
+    with open(nwq_path, "rb") as handle:
+        raw = handle.read()
+    payload = json.loads(raw.decode("utf-8"))
+    manifest = {
+        "manifest_note": (
+            "مولَّد من الملف. لا تُحرّره بيد: كل رقم فيه يُقرأ من الملف أو يُحسب من بايتاته."
+        ),
+        "file": os.path.basename(nwq_path),
+        "schemaVersion": payload["schemaVersion"],
+        "bytes": len(raw),
+        "checksum": hashlib.sha256(raw).hexdigest(),
+        "source": payload["source"],
+        "unit": payload["unit"],
+        "statistic": payload["statistic"],
+        "counts": payload["limits"],
+        "dropped": payload["dropped"],
+        "notes": payload["notes"],
+        "precache": False,
+        "loadedBy": "src/data/water-quality.ts عبر fetchWaterQuality، ويُحفظ بعد أول قراءة",
+    }
+    with open(manifest_path, "w", encoding="utf-8") as handle:
+        json.dump(manifest, handle, ensure_ascii=False, indent=2)
+        handle.write("\n")
+    return manifest

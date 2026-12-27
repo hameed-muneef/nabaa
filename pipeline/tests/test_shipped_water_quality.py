@@ -1,0 +1,83 @@
+"""الملف المشحون ومانيفسته: بصمة واحدة، وإحصاء مسمّى، وحدود تغطية معلنة.
+
+المانيفست لا يُحرَّر بيد، والاختبار يقارن بصمته ببصمة الملف المشحون: أي انحراف
+بينهما يسقط هنا بدل أن يُشحن رقم لا يقابل ملفه.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+
+ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
+NWQ = os.path.join(ROOT, "public", "data", "national-water-quality.nwq.json")
+MANIFEST = os.path.join(ROOT, "public", "data", "national-water-quality.manifest.json")
+APP = os.path.join(ROOT, "src", "data", "water-quality.ts")
+
+
+def load() -> tuple[dict, dict, bytes]:
+    with open(NWQ, "rb") as handle:
+        raw = handle.read()
+    with open(MANIFEST, encoding="utf-8") as handle:
+        manifest = json.load(handle)
+    return json.loads(raw.decode("utf-8")), manifest, raw
+
+
+def test_manifest_matches_the_shipped_bytes() -> None:
+    payload, manifest, raw = load()
+    assert manifest["checksum"] == hashlib.sha256(raw).hexdigest()
+    assert manifest["bytes"] == len(raw)
+    assert manifest["counts"] == payload["limits"]
+    assert manifest["dropped"] == payload["dropped"]
+
+
+def test_counts_are_what_was_measured() -> None:
+    payload, _manifest, _raw = load()
+    limits = payload["limits"]
+    assert limits["wellCount"] == 42_581
+    assert limits["readingCount"] == 55_867
+    assert limits["medianReadingYear"] == 2005
+    assert limits["recentWellCount"] == 1_314
+    # 55,867 قراءة + 84,552 صفًّا بلا توصيل = كل صفوف الطبقة.
+    assert limits["readingCount"] + payload["dropped"]["noEc"] == 140_419
+
+
+def test_the_statistic_is_named_and_says_what_it_is_not() -> None:
+    payload, manifest, _raw = load()
+    phrase = (
+        "وسيط وسائط الآبار: لكل بئر مراقبة وسيطه هو، ثم وسيط تلك الوسائط. "
+        "لا وسيط كل القراءات المجمّعة"
+    )
+    assert payload["statistic"] == phrase
+    assert manifest["statistic"] == phrase
+    assert phrase in payload["choice"]
+
+
+def test_boundaries_are_named_because_two_sets_disagree() -> None:
+    payload, _manifest, _raw = load()
+    note = payload["notes"]["boundaries"]
+    assert "geoBoundaries ADM1" in note
+    assert "OCHA ADM1" in note
+    assert "لا يطبع اسم محافظة" in note
+
+
+def test_the_recent_clause_note_carries_the_paired_result_not_the_rise() -> None:
+    # 6,000 مقابل 2,740 كان مقارنة غير مزدوجة: بئر واحد بـ333 قراءة حديثة رفعها.
+    # الملاحظة المشحونة تحمل الفرق داخل البئر الواحد، وتنفي الاتجاه.
+    payload, _manifest, _raw = load()
+    note = payload["notes"]["recentClause"]
+    assert "أبين" in note
+    assert "14 بئرًا" in note
+    assert "+75" in note
+    assert "ABY_C171" in note
+    assert "لا يُقال إن الملوحة ارتفعت" in note
+    assert "مأرب" in note and "4 آبار" in note
+
+
+def test_the_app_fetches_the_file_the_manifest_describes() -> None:
+    _payload, manifest, _raw = load()
+    with open(APP, encoding="utf-8") as handle:
+        source = handle.read()
+    assert f"data/{manifest['file']}" in source
+    assert manifest["precache"] is False
