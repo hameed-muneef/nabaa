@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import base64
+import datetime
 import hashlib
 import json
 import os
@@ -27,7 +28,13 @@ LAYER = (
     "YEM_NWRMIS_WQ/FeatureServer/0/query"
 ).replace("ec2.arcgis", "arcgis")
 
+POINTS_LAYER = (
+    "https://services2.arcgis.com/gmEC1e2ecZnyynki/arcgis/rest/services/"
+    "NWRMIS_all_well_points/FeatureServer/0/query"
+)
+
 PAGE = 1000
+POINTS_PAGE = 2000
 EC_MAX_UINT16 = 65_535
 STATISTIC = (
     "وسيط وسائط الآبار: لكل بئر مراقبة وسيطه هو، ثم وسيط تلك الوسائط. "
@@ -60,6 +67,178 @@ def fetch_rows(limit: int | None = None) -> list[dict[str, Any]]:
         if limit and len(rows) >= limit:
             break
     return rows
+
+
+def fetch_points() -> list[tuple[float, float]]:
+    """نقاط طبقة الآبار كلها (NWRMIS_all_well_points).
+
+    الطبقة multipoint بإسقاط Web Mercator، فالإحداثيات في geometry.points لا في
+    x/y، وتُطلب بـoutSR=4326 لتعود بالدرجات. تُجلب لأن البطاقة تحتاج مقامًا
+    للغطاء: كم نقطة بئر في المحافظة، لا كم بئرًا نجت من الترشيح.
+    """
+    points: list[tuple[float, float]] = []
+    last = -1
+    while True:
+        params = {
+            "where": f"FID>{last}",
+            "outFields": "FID",
+            "returnGeometry": "true",
+            "outSR": "4326",
+            "resultRecordCount": POINTS_PAGE,
+            "orderByFields": "FID",
+            "f": "json",
+        }
+        with urllib.request.urlopen(
+            POINTS_LAYER + "?" + urllib.parse.urlencode(params), timeout=90
+        ) as response:
+            payload = json.load(response)
+        features = payload.get("features", [])
+        if not features:
+            break
+        for feature in features:
+            coordinates = (feature.get("geometry") or {}).get("points") or []
+            if coordinates:
+                points.append((float(coordinates[0][0]), float(coordinates[0][1])))
+        last = features[-1]["attributes"]["FID"]
+        if len(features) < POINTS_PAGE:
+            break
+    return points
+
+
+def fetch_levels() -> list[dict[str, Any]]:
+    """صفوف فيها منسوب ماء جوفيّ مسجّل، من الطبقة نفسها.
+
+    المنسوب موجود في YEM_NWRMIS_WQ على 71,625 صفًّا، ولم يدخل السجل. يُجلب لأنه
+    يسمح بجدول معدلات الجفاف حسب فئة العمق ونوع البئر، بشرط أن يُربط بسجل يحمل
+    الحالة والنوع — والربط بالإحداثيات، لا بمفتاح.
+    """
+    rows: list[dict[str, Any]] = []
+    last = -1
+    while True:
+        params = {
+            "where": f"Groundwater_Level__m_ IS NOT NULL AND ObjectId>{last}",
+            "outFields": "ObjectId,NR,LATITUDE,LONGITUDE,Groundwater_Level__m_",
+            "returnGeometry": "false",
+            "resultRecordCount": PAGE,
+            "orderByFields": "ObjectId",
+            "f": "json",
+        }
+        with urllib.request.urlopen(LAYER + "?" + urllib.parse.urlencode(params), timeout=90) as response:
+            payload = json.load(response)
+        features = payload.get("features", [])
+        if not features:
+            break
+        rows.extend(feature["attributes"] for feature in features)
+        last = features[-1]["attributes"]["ObjectId"]
+        if len(features) < PAGE:
+            break
+    return rows
+
+
+def basin_dry_rates(
+    levels: list[dict[str, Any]],
+    register: list[dict[str, Any]],
+    radius_m: float = 200,
+    bands: tuple[float, float] = (15, 60),
+    sources: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """معدل الجفاف حسب فئة العمق إلى الماء ونوع البئر، بالبسط والمقام.
+
+    النسبة بلا مقامها هي العيب الذي دار عليه اليوم، فكل صف هنا يحمل البسط
+    والمقام وحدود الفئة، لا النسبة وحدها. والربط بين السجل والمنسوب بالإحداثيات
+    داخل نصف قطر معلن، لأن المفتاح المشترك غير موجود.
+    """
+    import math
+
+    per_well: dict[str, list[tuple[float, float, float]]] = {}
+    for row in levels:
+        try:
+            lat = float(row["LATITUDE"])
+            lon = float(row["LONGITUDE"])
+            level = float(row["Groundwater_Level__m_"])
+        except (TypeError, ValueError, KeyError):
+            continue
+        per_well.setdefault(str(row["NR"]), []).append((lat, lon, level))
+    import statistics
+
+    wells = [
+        (values[0][0], values[0][1], statistics.median([level for _, _, level in values]))
+        for values in per_well.values()
+    ]
+    cell = 0.05
+    index: dict[tuple[int, int], list[tuple[float, float, float]]] = {}
+    for lat, lon, level in wells:
+        index.setdefault((int(math.floor(lat / cell)), int(math.floor(lon / cell))), []).append(
+            (lat, lon, level)
+        )
+
+    def nearest(lat: float, lon: float) -> tuple[float, float | None]:
+        row = int(math.floor(lat / cell))
+        col = int(math.floor(lon / cell))
+        span = int(math.ceil(radius_m / 1000 / (cell * 111.32))) + 1
+        cos = math.cos(math.radians(lat))
+        best, distance = None, float("inf")
+        for i in range(row - span, row + span + 1):
+            for j in range(col - span, col + span + 1):
+                for well_lat, well_lon, level in index.get((i, j), ()):
+                    d = math.hypot((well_lat - lat) * 111_320, (well_lon - lon) * 111_320 * cos)
+                    if d < distance:
+                        distance, best = d, level
+        return distance, best
+
+    def band_of(level: float) -> str:
+        if level < bands[0]:
+            return f"<{bands[0]:g}"
+        if level <= bands[1]:
+            return f"{bands[0]:g}-{bands[1]:g}"
+        return f">{bands[1]:g}"
+
+    names = [f"<{bands[0]:g}", f"{bands[0]:g}-{bands[1]:g}", f">{bands[1]:g}"]
+    tally: dict[str, dict[str, dict[str, int]]] = {}
+    joined = 0
+    for row in register:
+        try:
+            lat = float(row["lat"])
+            lon = float(row["lon"])
+        except (TypeError, ValueError, KeyError):
+            continue
+        distance, level = nearest(lat, lon)
+        if level is None or distance > radius_m:
+            continue
+        joined += 1
+        well_type = str(row.get("well_type") or "other")
+        status = str(row.get("status") or "blank")
+        bucket = tally.setdefault(well_type, {}).setdefault(band_of(level), {})
+        bucket[status] = bucket.get(status, 0) + 1
+    by_type = {}
+    for well_type, bands_map in tally.items():
+        by_type[well_type] = [
+            {
+                "band": name,
+                "dry": bands_map.get(name, {}).get("dry", 0),
+                "operating": bands_map.get(name, {}).get("operating", 0),
+                "abandoned": bands_map.get(name, {}).get("abandoned", 0),
+                "intermittent": bands_map.get(name, {}).get("intermittent", 0),
+                "blank": bands_map.get(name, {}).get("blank", 0),
+                "total": sum(bands_map.get(name, {}).values()),
+            }
+            for name in names
+        ]
+    return {
+        "bands": names,
+        "bandEdgesM": list(bands),
+        "joinRadiusM": radius_m,
+        "rateDefinition": "dry / (dry + operating)؛ المقام لا يشمل المهجور والمتقطع والفراغ",
+        "joinedWells": joined,
+        "registerWells": len(register),
+        "byType": by_type,
+        "sources": sources or {},
+        "note": (
+            "الربط بالإحداثيات لأن المفتاح المشترك غير موجود: NR في طبقة الماء و"
+            "معرّفات السجل لا تتقاطع. فالنسبة تعتمد على نصف القطر، وهو معلن هنا "
+            "لأنه جزء من الرقم لا تفصيل عنه."
+        ),
+    }
 
 
 def parse_date(text: Any) -> tuple[int | None, int | None]:
@@ -192,6 +371,66 @@ def governorate_flags(wells: list[dict[str, Any]], parts: list) -> dict[str, Any
     }
 
 
+def source_layers(
+    rows: list[dict[str, Any]],
+    points: list[tuple[float, float]],
+    parts: list | None,
+    queried_at: str,
+) -> dict[str, Any]:
+    """مقامات طبقات المصدر لكل محافظة: كم صفًّا وكم نقطة قبل أي ترشيح.
+
+    البطاقة تقول «صفر من 140,419 قراءة»: الرقم من الطبقة لا من الملف، لأن
+    الملف مُرشَّح (55,147 قراءة و42,577 بئرًا)، ونسبة المقام المفلتر إلى اسم
+    الطبقة خطأ في التسمية لا في الحساب.
+    """
+    per: dict[str, dict[str, int]] = {}
+    if parts:
+        for name, *_rest in parts:
+            per.setdefault(name, {"wqRows": 0, "wellPoints": 0})
+    without_coordinates = 0
+    outside_rows = 0
+    for row in rows:
+        lat = _number(row.get("LATITUDE"))
+        lon = _number(row.get("LONGITUDE"))
+        if lat is None or lon is None:
+            without_coordinates += 1
+            continue
+        found = governorate(parts, lat, lon) if parts else None
+        if found is None:
+            outside_rows += 1
+        else:
+            per[found]["wqRows"] += 1
+    outside_points = 0
+    for lon, lat in points:
+        found = governorate(parts, lat, lon) if parts else None
+        if found is None:
+            outside_points += 1
+        else:
+            per[found]["wellPoints"] += 1
+    return {
+        "queriedAt": queried_at,
+        "waterQuality": {
+            "name": "YEM_NWRMIS_WQ",
+            "url": LAYER.split("?")[0],
+            "totalRows": len(rows),
+            "rowsWithoutCoordinates": without_coordinates,
+            "note": "كل صف قراءة محتملة، والملف يحمل 55,147 منها بعد الترشيح.",
+        },
+        "wellPoints": {
+            "name": "NWRMIS_all_well_points",
+            "url": POINTS_LAYER.split("?")[0],
+            "totalPoints": len(points),
+            "note": "كل نقطة بئر في الطبقة، لا الآبار التي نجت من الترشيح.",
+        },
+        "governorates": [
+            {"name": name, "wqRows": counts["wqRows"], "wellPoints": counts["wellPoints"]}
+            for name, counts in (per.items() if parts else [])
+        ],
+        "outside": {"wqRows": outside_rows, "wellPoints": outside_points},
+        "boundarySource": BOUNDARY_SOURCE,
+    }
+
+
 def encode(aggregate_result: dict[str, Any], parts: list | None = None) -> dict[str, Any]:
     wells = aggregate_result["wells"]
     readings = aggregate_result["readings"]
@@ -297,13 +536,62 @@ def encode(aggregate_result: dict[str, Any], parts: list | None = None) -> dict[
     }
 
 
+BASIN_GOVERNORATES = ("Sana'a", "Amanat Al Asimah")
+
+
+def load_register(paths: list[str], governorates: tuple[str, ...] = BASIN_GOVERNORATES) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """سجل الآبار المحلي: الحالة والنوع والإحداثيات، محدَّدًا بحوض صنعاء.
+
+    السجل ليس في المستودع، فالملف يُثبَّت ببصمته في الرأس: من أعاد البناء يعرف
+    أي نسخة أنتجت الأرقام.
+    """
+    import csv
+    import hashlib
+
+    rows: list[dict[str, Any]] = []
+    sources: dict[str, Any] = {}
+    for path in paths:
+        with open(path, "rb") as handle:
+            raw = handle.read()
+        sources[os.path.basename(path)] = {
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "bytes": len(raw),
+        }
+        with open(path, encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                if row.get("gov") in governorates:
+                    rows.append(row)
+    return rows, {"register": sources, "governorates": list(governorates)}
+
+
 def build(
     path: str,
     rows: list[dict[str, Any]] | None = None,
     boundaries_path: str | None = None,
+    points: list[tuple[float, float]] | None = None,
+    queried_at: str | None = None,
+    register_paths: list[str] | None = None,
+    levels: list[dict[str, Any]] | None = None,
+    join_radius_m: float = 200,
 ) -> dict[str, Any]:
     rows = rows if rows is not None else fetch_rows()
-    payload = encode(aggregate(rows), load_boundaries(boundaries_path))
+    points = points if points is not None else fetch_points()
+    parts = load_boundaries(boundaries_path)
+    payload = encode(aggregate(rows), parts)
+    payload["sourceLayers"] = source_layers(
+        rows, points, parts, queried_at or datetime.date.today().isoformat()
+    )
+    if register_paths:
+        register, sources = load_register(register_paths)
+        sources["waterQualityLayer"] = LAYER.split("?")[0]
+        sources["levelsSource"] = "Groundwater_Level__m_ في YEM_NWRMIS_WQ"
+        payload["basinDryRates"] = basin_dry_rates(
+            levels if levels is not None else fetch_levels(),
+            register,
+            join_radius_m,
+            (15, 60),
+            sources,
+        )
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, ensure_ascii=False, separators=(",", ":"))
     return payload
@@ -332,6 +620,8 @@ def write_manifest(nwq_path: str, manifest_path: str) -> dict[str, Any]:
         "counts": payload["limits"],
         "dropped": payload["dropped"],
         "notes": payload["notes"],
+        "sourceLayers": payload.get("sourceLayers"),
+        "basinDryRates": payload.get("basinDryRates"),
         "precache": False,
         "loadedBy": "src/data/water-quality.ts عبر fetchWaterQuality، ويُحفظ بعد أول قراءة",
     }

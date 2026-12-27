@@ -149,3 +149,44 @@ def test_a_single_dropped_byte_is_caught() -> None:
     shifted = copy.deepcopy(payload)
     shifted["arrays"]["readings"] = base64.b64encode(raw[1:]).decode("ascii")
     assert check_decode(shifted) != []
+
+
+def test_source_layer_totals_are_the_layers_not_the_filtered_file() -> None:
+    payload, manifest, _raw = load()
+    layers = payload["sourceLayers"]
+    assert layers["waterQuality"]["totalRows"] == 140_419
+    assert layers["wellPoints"]["totalPoints"] == 66_225
+    assert layers["queriedAt"] == "2026-12-27"
+    # المقام يُغلق: صفوف المحافظات + خارج الحدود + بلا إحداثيات = كل الصفوف.
+    total = sum(item["wqRows"] for item in layers["governorates"])
+    total += layers["outside"]["wqRows"] + layers["waterQuality"]["rowsWithoutCoordinates"]
+    assert total == layers["waterQuality"]["totalRows"]
+    points = sum(item["wellPoints"] for item in layers["governorates"]) + layers["outside"]["wellPoints"]
+    assert points == layers["wellPoints"]["totalPoints"]
+    assert manifest["sourceLayers"] == layers
+
+
+def test_hajjah_has_zero_of_both_and_the_file_says_so_as_a_count() -> None:
+    payload, _manifest, _raw = load()
+    hajjah = next(item for item in payload["sourceLayers"]["governorates"] if item["name"] == "Hajjah Governorate")
+    assert hajjah["wqRows"] == 0
+    assert hajjah["wellPoints"] == 0
+
+
+def test_basin_dry_rates_carry_their_base_and_their_radius() -> None:
+    payload, _manifest, _raw = load()
+    rates = payload["basinDryRates"]
+    assert rates["bandEdgesM"] == [15, 60]
+    assert rates["joinRadiusM"] == 200
+    assert "dry / (dry + operating)" in rates["rateDefinition"]
+    assert rates["joinedWells"] > 0 and rates["registerWells"] >= rates["joinedWells"]
+    dug = {row["band"]: row for row in rates["byType"]["dug"]}
+    bore = {row["band"]: row for row in rates["byType"]["bore"]}
+    # الحفر له أرضية، والبئر الأنبوبي لا: الفرق يظهر في البيانات لا في النص.
+    assert dug[">60"]["dry"] / (dug[">60"]["dry"] + dug[">60"]["operating"]) > 0.8
+    assert dug["<15"]["dry"] / (dug["<15"]["dry"] + dug["<15"]["operating"]) < 0.2
+    for band in ("<15", "15-60", ">60"):
+        row = bore[band]
+        assert row["dry"] / (row["dry"] + row["operating"]) < 0.1
+    for row in rates["byType"]["dug"]:
+        assert row["dry"] + row["operating"] <= row["total"]

@@ -40,6 +40,53 @@ export interface WaterQualityFile {
       readonly ids: readonly string[];
     };
   };
+  readonly sourceLayers?: {
+    readonly queriedAt: string;
+    readonly waterQuality: {
+      readonly name: string;
+      readonly url: string;
+      readonly totalRows: number;
+      readonly rowsWithoutCoordinates: number;
+      readonly note: string;
+    };
+    readonly wellPoints: {
+      readonly name: string;
+      readonly url: string;
+      readonly totalPoints: number;
+      readonly note: string;
+    };
+    readonly governorates: readonly {
+      readonly name: string;
+      readonly wqRows: number;
+      readonly wellPoints: number;
+    }[];
+    readonly outside: { readonly wqRows: number; readonly wellPoints: number };
+    readonly boundarySource: string;
+  };
+  readonly basinDryRates?: {
+    readonly bands: readonly string[];
+    readonly bandEdgesM: readonly number[];
+    readonly joinRadiusM: number;
+    readonly rateDefinition: string;
+    readonly joinedWells: number;
+    readonly registerWells: number;
+    readonly byType: Readonly<
+      Record<
+        string,
+        readonly {
+          readonly band: string;
+          readonly dry: number;
+          readonly operating: number;
+          readonly abandoned: number;
+          readonly intermittent: number;
+          readonly blank: number;
+          readonly total: number;
+        }[]
+      >
+    >;
+    readonly sources: Record<string, unknown>;
+    readonly note: string;
+  };
   readonly governorates: {
     readonly source: string;
     readonly items: readonly {

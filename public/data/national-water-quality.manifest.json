@@ -2,8 +2,8 @@
   "manifest_note": "مولَّد من الملف. لا تُحرّره بيد: كل رقم فيه يُقرأ من الملف أو يُحسب من بايتاته.",
   "file": "national-water-quality.nwq.json",
   "schemaVersion": 1,
-  "bytes": 942194,
-  "checksum": "e3be58535f44f4eed8cf09f48ae01c3f75f7d432805fc1e3c84f6c3a95279ddc",
+  "bytes": 946786,
+  "checksum": "9fbefd957a24268361c4bc996a4fb3e3527cebba6c0f3ff20d6e1a41aa47eefb",
   "source": "NWRMIS water-quality layer (YEM_NWRMIS_WQ), public ArcGIS feature service",
   "unit": "microsiemens per centimetre",
   "statistic": "وسيط وسائط الآبار: لكل بئر مراقبة وسيطه هو، ثم وسيط تلك الوسائط. لا وسيط كل القراءات المجمّعة",
@@ -40,6 +40,320 @@
     "recentClause": "بند 2010 يُفعّل في محافظتين فقط، ولا اتجاه يُدّعى في أي منهما. أبين: 14 بئرًا حديثة، ولكل واحد منها قراءة قبل 2010 وأخرى بعده، ووسيط الفروق داخل البئر الواحد +75 ميكروسيمنز لكل سنتيمتر (9 صاعدة، 4 هابطة، 1 ثابتة، والمدى -1,380 إلى +4,702). ووسيط القراءات الحديثة 6,000 الذي ظهر أول الأمر كان أثر إعادة الزيارة: بئر واحد (ABY_C171) يحمل 333 قراءة بعد 2010 عند 6,000، وهو وحده يرفع الوسيط المجمّع. المقارنة المزدوجة لا تُظهر حركة، فلا يُقال إن الملوحة ارتفعت في أبين. مأرب: 1,284 بئرًا حديثة، لكن 1,280 منها بلا قراءة قبل 2010 أصلًا، فالمقارنة المزدوجة تقف على 4 آبار (وسيط الفروق +214)، وهذا لا يكفي لاتجاه. الخلاصة: الشبكة عادت إلى آبار أخرى، لا أن الماء تغيّر.",
     "yearStatistic": "السنة المطبوعة على البطاقة وسيط أحدث سنة لكل بئر داخل الدائرة (medianLatestYear)، لا وسيط وسنوات الآبار (perWellMedianYear). والفرق ليس لفظيًا: بئر بعشرين قراءة في 2003 وواحدة في 2019 وسيط سنته 2003 وأحدث سنة 2019، فوسيط الوسنوات يُرجع البئر الذي أُعيدت قراءته إلى الوراء. والفرق في هذا السجل صغير في معظم الدوائر لأن 99.4% من الآبار زُيرت مرة واحدة: أكبر فرق وُجد داخل الشبكة أربع سنوات، عند تايز. والغياب يُعلن بعدّاد لا بتقدير: عدد الآبار التي آخر قراءة لها 2010 أو بعدها (recentWells)، فإن كان صفرًا فلا قراءة بعد 2010 في النطاق.",
     "suspectedCeiling": "قيمة 6,000 تظهر 1,232 مرة في السجل، منها 1,216 في ثلاثة آبار: ABY_C171 (500 من 736 قراءة، وفيه 226 قيمة مختلفة)، وTUB_C001 وTUB_C500 (358 قراءة لكل منهما، كلها 6,000). تُقرأ سقف جهاز محتملًا لا قياسًا، ولم تُسقط ولم تُشطب: البئر الذي يقيس يبقى، وإسقاط بئر لأن قيمة فيه لا تعجبنا عادة أسوأ من إبقائه. وأثر السقف على وسيط البئر نفسه: ABY_C171 من 6,000 إلى 5,030 لو حُذفت قيمته، وTUB_C001 وTUB_C500 لا تبقى لهما قراءة. وعلى مستوى الدائرة لا يتحرّك وسيط وسائط أبين: 3,166 قبل وبعد، لأن البئر صوت واحد من أربعة عشر."
+  },
+  "sourceLayers": {
+    "queriedAt": "2026-12-27",
+    "waterQuality": {
+      "name": "YEM_NWRMIS_WQ",
+      "url": "https://services2.arcgis.com/gmEC1e2ecZnyynki/arcgis/rest/services/YEM_NWRMIS_WQ/FeatureServer/0/query",
+      "totalRows": 140419,
+      "rowsWithoutCoordinates": 0,
+      "note": "كل صف قراءة محتملة، والملف يحمل 55,147 منها بعد الترشيح."
+    },
+    "wellPoints": {
+      "name": "NWRMIS_all_well_points",
+      "url": "https://services2.arcgis.com/gmEC1e2ecZnyynki/arcgis/rest/services/NWRMIS_all_well_points/FeatureServer/0/query",
+      "totalPoints": 66225,
+      "note": "كل نقطة بئر في الطبقة، لا الآبار التي نجت من الترشيح."
+    },
+    "governorates": [
+      {
+        "name": "Sanʿaʾ",
+        "wqRows": 3445,
+        "wellPoints": 3035
+      },
+      {
+        "name": "Sanʿaʾ Governorate",
+        "wqRows": 10993,
+        "wellPoints": 10631
+      },
+      {
+        "name": "Lahij Governorate",
+        "wqRows": 9480,
+        "wellPoints": 2057
+      },
+      {
+        "name": "‘Adan Governorate",
+        "wqRows": 1488,
+        "wellPoints": 529
+      },
+      {
+        "name": "Al Hudaydah Governorate",
+        "wqRows": 42605,
+        "wellPoints": 29631
+      },
+      {
+        "name": "Ta'izz Governorate",
+        "wqRows": 12028,
+        "wellPoints": 6364
+      },
+      {
+        "name": "Shabwah Governorate",
+        "wqRows": 0,
+        "wellPoints": 0
+      },
+      {
+        "name": "Hadhramaut",
+        "wqRows": 3108,
+        "wellPoints": 3102
+      },
+      {
+        "name": "Abyan Governorate",
+        "wqRows": 11981,
+        "wellPoints": 2145
+      },
+      {
+        "name": "Al Jawf Governorate",
+        "wqRows": 93,
+        "wellPoints": 0
+      },
+      {
+        "name": "Ibb Governorate",
+        "wqRows": 4417,
+        "wellPoints": 1081
+      },
+      {
+        "name": "Al Bayda' Governorate",
+        "wqRows": 1854,
+        "wellPoints": 1870
+      },
+      {
+        "name": "Ad Dali' Governorate",
+        "wqRows": 94,
+        "wellPoints": 7
+      },
+      {
+        "name": "Al Mahwit Governorate",
+        "wqRows": 186,
+        "wellPoints": 89
+      },
+      {
+        "name": "Sa'dah Governorate",
+        "wqRows": 12520,
+        "wellPoints": 1607
+      },
+      {
+        "name": "Hajjah Governorate",
+        "wqRows": 0,
+        "wellPoints": 0
+      },
+      {
+        "name": "Dhamar Governorate",
+        "wqRows": 1620,
+        "wellPoints": 1621
+      },
+      {
+        "name": "'Amran Governorate",
+        "wqRows": 6485,
+        "wellPoints": 2164
+      },
+      {
+        "name": "Al Mahrah Governorate",
+        "wqRows": 0,
+        "wellPoints": 0
+      },
+      {
+        "name": "Ma'rib Governorate",
+        "wqRows": 16579,
+        "wellPoints": 183
+      },
+      {
+        "name": "Raymah Governorate",
+        "wqRows": 56,
+        "wellPoints": 60
+      },
+      {
+        "name": "Socotra",
+        "wqRows": 0,
+        "wellPoints": 0
+      }
+    ],
+    "outside": {
+      "wqRows": 1387,
+      "wellPoints": 49
+    },
+    "boundarySource": "geoBoundaries ADM1 (2017)"
+  },
+  "basinDryRates": {
+    "bands": [
+      "<15",
+      "15-60",
+      ">60"
+    ],
+    "bandEdgesM": [
+      15,
+      60
+    ],
+    "joinRadiusM": 200,
+    "rateDefinition": "dry / (dry + operating)؛ المقام لا يشمل المهجور والمتقطع والفراغ",
+    "joinedWells": 9959,
+    "registerWells": 13415,
+    "byType": {
+      "bore": [
+        {
+          "band": "<15",
+          "dry": 3,
+          "operating": 93,
+          "abandoned": 51,
+          "intermittent": 0,
+          "blank": 18,
+          "total": 165
+        },
+        {
+          "band": "15-60",
+          "dry": 11,
+          "operating": 420,
+          "abandoned": 195,
+          "intermittent": 0,
+          "blank": 54,
+          "total": 680
+        },
+        {
+          "band": ">60",
+          "dry": 38,
+          "operating": 1136,
+          "abandoned": 504,
+          "intermittent": 5,
+          "blank": 220,
+          "total": 1903
+        }
+      ],
+      "dug": [
+        {
+          "band": "<15",
+          "dry": 170,
+          "operating": 1666,
+          "abandoned": 291,
+          "intermittent": 223,
+          "blank": 252,
+          "total": 2602
+        },
+        {
+          "band": "15-60",
+          "dry": 518,
+          "operating": 2061,
+          "abandoned": 772,
+          "intermittent": 329,
+          "blank": 328,
+          "total": 4008
+        },
+        {
+          "band": ">60",
+          "dry": 191,
+          "operating": 19,
+          "abandoned": 13,
+          "intermittent": 17,
+          "blank": 23,
+          "total": 263
+        }
+      ],
+      "dug_bore": [
+        {
+          "band": "<15",
+          "dry": 1,
+          "operating": 25,
+          "abandoned": 0,
+          "intermittent": 0,
+          "blank": 1,
+          "total": 27
+        },
+        {
+          "band": "15-60",
+          "dry": 3,
+          "operating": 96,
+          "abandoned": 32,
+          "intermittent": 1,
+          "blank": 11,
+          "total": 143
+        },
+        {
+          "band": ">60",
+          "dry": 13,
+          "operating": 33,
+          "abandoned": 17,
+          "intermittent": 0,
+          "blank": 6,
+          "total": 69
+        }
+      ],
+      "other": [
+        {
+          "band": "<15",
+          "dry": 0,
+          "operating": 0,
+          "abandoned": 0,
+          "intermittent": 0,
+          "blank": 6,
+          "total": 6
+        },
+        {
+          "band": "15-60",
+          "dry": 0,
+          "operating": 0,
+          "abandoned": 0,
+          "intermittent": 0,
+          "blank": 2,
+          "total": 2
+        },
+        {
+          "band": ">60",
+          "dry": 0,
+          "operating": 0,
+          "abandoned": 0,
+          "intermittent": 0,
+          "blank": 2,
+          "total": 2
+        }
+      ],
+      "monitoring": [
+        {
+          "band": "<15",
+          "dry": 0,
+          "operating": 0,
+          "abandoned": 0,
+          "intermittent": 0,
+          "blank": 11,
+          "total": 11
+        },
+        {
+          "band": "15-60",
+          "dry": 0,
+          "operating": 0,
+          "abandoned": 1,
+          "intermittent": 1,
+          "blank": 43,
+          "total": 45
+        },
+        {
+          "band": ">60",
+          "dry": 0,
+          "operating": 3,
+          "abandoned": 1,
+          "intermittent": 0,
+          "blank": 29,
+          "total": 33
+        }
+      ]
+    },
+    "sources": {
+      "register": {
+        "register_sanaa_bbox-d081974f.csv": {
+          "sha256": "7de9d4d1ead82f6ec3bc3b89d47a9bdbf14336e6caf1c40c143b43eaa9d5c57f",
+          "bytes": 1009075
+        },
+        "register_amran_bbox-b8bd6a85.csv": {
+          "sha256": "14ee97962318748839555d2ef074545f4a0616ee76ce83c85bf537711e2d6eb7",
+          "bytes": 89330
+        }
+      },
+      "governorates": [
+        "Sana'a",
+        "Amanat Al Asimah"
+      ],
+      "waterQualityLayer": "https://services2.arcgis.com/gmEC1e2ecZnyynki/arcgis/rest/services/YEM_NWRMIS_WQ/FeatureServer/0/query",
+      "levelsSource": "Groundwater_Level__m_ في YEM_NWRMIS_WQ"
+    },
+    "note": "الربط بالإحداثيات لأن المفتاح المشترك غير موجود: NR في طبقة الماء ومعرّفات السجل لا تتقاطع. فالنسبة تعتمد على نصف القطر، وهو معلن هنا لأنه جزء من الرقم لا تفصيل عنه."
   },
   "precache": false,
   "loadedBy": "src/data/water-quality.ts عبر fetchWaterQuality، ويُحفظ بعد أول قراءة"
