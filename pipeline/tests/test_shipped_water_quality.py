@@ -92,6 +92,16 @@ def test_the_recent_clause_note_carries_the_paired_result_not_the_rise() -> None
     assert "مأرب" in note and "4 آبار" in note
 
 
+def test_the_suspected_ceiling_is_declared_and_the_well_kept() -> None:
+    payload, _manifest, _raw = load()
+    note = payload["notes"]["suspectedCeiling"]
+    assert "1,232" in note and "1,216" in note
+    assert "ABY_C171" in note and "5,030" in note
+    assert "لم تُسقط" in note
+    # البئر باقٍ في الملف: حذفه كان سيُخفي 736 قراءة من 55,147.
+    assert payload["limits"]["readingCount"] == 55_147
+
+
 def test_the_app_fetches_the_file_the_manifest_describes() -> None:
     _payload, manifest, _raw = load()
     with open(APP, encoding="utf-8") as handle:
