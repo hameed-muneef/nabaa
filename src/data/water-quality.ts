@@ -71,6 +71,10 @@ export interface SalinitySummary {
   readonly pooledMedianEc: number;
   /** وسيط سنوات الآبار التي دخلت الوسيط، لا سنوات كل القراءات. */
   readonly perWellMedianYear: number;
+  /** وسيط أحدث سنة لكل بئر: هذه هي السنة التي تُطبع على البطاقة. */
+  readonly medianLatestYear: number;
+  readonly latestYearP10: number;
+  readonly latestYearP90: number;
   readonly pooledMedianYear: number;
   /** آبار آخر قراءة لها 2010 أو بعدها. */
   readonly recentWells: number;
@@ -102,6 +106,15 @@ function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = sorted.length >> 1;
   return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
+
+/** مئين على قائمة مرتّبة، بالاستيفاء الخطي: p10 وp90 ليُرى العرض لا وسطه فقط. */
+function percentile(sorted: number[], fraction: number): number {
+  if (sorted.length === 0) return Number.NaN;
+  const position = (sorted.length - 1) * fraction;
+  const low = Math.floor(position);
+  const high = Math.ceil(position);
+  return sorted[low]! + (sorted[high]! - sorted[low]!) * (position - low);
 }
 
 export interface LoadedWaterQuality {
@@ -181,6 +194,7 @@ export function salinityNearby(
 
   const perWellEc: number[] = [];
   const perWellYear: number[] = [];
+  const perWellLatestYear: number[] = [];
   const pooledEc: number[] = [];
   const pooledYear: number[] = [];
   const recentPerWellEc: number[] = [];
@@ -206,6 +220,7 @@ export function salinityNearby(
     }
     perWellEc.push(median(wellEc));
     perWellYear.push(median(wellYear));
+    perWellLatestYear.push(latestYear);
     if (latestYear >= RECENT_YEAR) {
       recentWells += 1;
       recentPerWellEc.push(median(wellRecentEc));
@@ -214,6 +229,8 @@ export function salinityNearby(
   }
   if (pooledEc.length === 0) return null;
 
+  const latestYears = [...perWellLatestYear].sort((a, b) => a - b);
+
   return {
     radiusM,
     wells: inside.length,
@@ -221,6 +238,9 @@ export function salinityNearby(
     perWellMedianEc: Math.round(median(perWellEc)),
     pooledMedianEc: Math.round(median(pooledEc)),
     perWellMedianYear: Math.round(median(perWellYear)),
+    medianLatestYear: Math.round(median(perWellLatestYear)),
+    latestYearP10: Math.round(percentile(latestYears, 0.1)),
+    latestYearP90: Math.round(percentile(latestYears, 0.9)),
     pooledMedianYear: Math.round(median(pooledYear)),
     recentWells,
     recentPerWellMedianEc:

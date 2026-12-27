@@ -12,6 +12,7 @@ import {
   nearestMonitoredWellM,
   salinityNearby,
   WATER_QUALITY_URL,
+  type LoadedWaterQuality,
   type WaterQualityFile,
 } from './water-quality';
 
@@ -204,4 +205,81 @@ describe('national water quality file', () => {
       expect(nearestMonitoredWellM(data, point)).toBe(Math.round(brute));
     }
   });
+
+  it('prints the latest year, not the median year, when a well was re-read', () => {
+    // الحالة التي تكلّف: بئر بعشرين قراءة في 2003 وواحدة في 2019. وسيط سنته
+    // 2003، وأحدث سنة 2019. البطاقة تطبع السنة التي تصف عمر آخر ما رُصد.
+    const synthetic = build({
+      wells: [
+        {
+          lat: 15.0,
+          lon: 44.0,
+          readings: [
+            ...Array.from({ length: 20 }, () => [900, 2003] as [number, number]),
+            [1400, 2019] as [number, number],
+          ],
+        },
+        { lat: 15.01, lon: 44.01, readings: [[1000, 2003] as [number, number]] },
+      ],
+    });
+    const summary = salinityNearby(synthetic, { lat: 15.0, lon: 44.0 }, 5_000);
+    expect(summary).not.toBeNull();
+    if (!summary) return;
+    expect(summary.perWellMedianYear).toBe(2003);
+    expect(summary.medianLatestYear).toBe(2011);
+    expect(summary.recentWells).toBe(1);
+    expect(summary.recentUsable).toBe(false);
+  });
+
+  it('reports the latest-year median at the three card points', () => {
+    const hudaydah = salinityNearby(data, { lat: 14.8, lon: 42.95 }, 10_000);
+    const sanaa = salinityNearby(data, { lat: 15.35, lon: 44.2 }, 10_000);
+    const marib = salinityNearby(data, { lat: 15.45, lon: 45.33 }, 10_000);
+    expect(hudaydah?.medianLatestYear).toBe(2008);
+    expect(hudaydah?.perWellMedianYear).toBe(2008);
+    expect(sanaa?.medianLatestYear).toBe(2002);
+    expect(sanaa?.perWellMedianYear).toBe(2002);
+    expect(marib?.medianLatestYear).toBe(2011);
+    expect(marib?.perWellMedianYear).toBe(2011);
+    expect(marib?.latestYearP10).toBe(2011);
+    expect(marib?.latestYearP90).toBe(2011);
+    // وفي تايز يفترقان: آبار قليلة أُعيدت قراءتها بعد سنوات.
+    const taiz = salinityNearby(data, { lat: 13.58, lon: 44.02 }, 10_000);
+    expect(taiz?.medianLatestYear).toBeGreaterThan(taiz?.perWellMedianYear ?? 0);
+  });
 });
+
+/** ملف مصنوع لاختبار معنى الإحصاء، لا لاختبار الأرقام الوطنية. */
+function build(spec: {
+  wells: { lat: number; lon: number; readings: [number, number][] }[];
+}): LoadedWaterQuality {
+  const count = spec.wells.length;
+  const lon = new Int32Array(count);
+  const lat = new Int32Array(count);
+  const counts = new Uint16Array(count);
+  const flat: [number, number, number][] = [];
+  spec.wells.forEach((well, index) => {
+    lon[index] = Math.round(well.lon * 1e5);
+    lat[index] = Math.round(well.lat * 1e5);
+    counts[index] = well.readings.length;
+    for (const [ec, year] of well.readings) flat.push([index, ec, year]);
+  });
+  const offsets = new Uint32Array(count + 1);
+  for (let index = 0; index < count; index += 1) {
+    offsets[index + 1] = offsets[index]! + counts[index]!;
+  }
+  const ec = new Uint16Array(flat.length);
+  const year = new Uint16Array(flat.length);
+  flat.forEach(([, value, when], position) => {
+    ec[position] = value;
+    year[position] = when;
+  });
+  const buckets = new Map<string, number[]>();
+  for (let index = 0; index < count; index += 1) {
+    const key = `${Math.floor(lat[index]! / 1e5 / 0.05)},${Math.floor(lon[index]! / 1e5 / 0.05)}`;
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(index);
+    else buckets.set(key, [index]);
+  }
+  return { meta: FILE, lon, lat, offsets, counts, ec, year, buckets };
+}

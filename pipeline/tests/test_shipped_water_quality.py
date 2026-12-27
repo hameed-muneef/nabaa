@@ -92,6 +92,14 @@ def test_the_recent_clause_note_carries_the_paired_result_not_the_rise() -> None
     assert "مأرب" in note and "4 آبار" in note
 
 
+def test_the_printed_year_is_named_against_the_other_year_statistic() -> None:
+    payload, _manifest, _raw = load()
+    note = payload["notes"]["yearStatistic"]
+    assert "medianLatestYear" in note
+    assert "perWellMedianYear" in note
+    assert "recentWells" in note
+
+
 def test_the_suspected_ceiling_is_declared_and_the_well_kept() -> None:
     payload, _manifest, _raw = load()
     note = payload["notes"]["suspectedCeiling"]
