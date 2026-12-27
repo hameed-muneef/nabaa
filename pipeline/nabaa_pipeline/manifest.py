@@ -49,6 +49,7 @@ KEY_ORDER = (
     "resampleMethod",
     "scoreCaveat",
     "rockClasses",
+    "elevation",
     "layers",
     "structure",
     "insar",
@@ -209,6 +210,27 @@ def build_manifest(package_path: str, context_path: str | None = None) -> dict[s
         "layers": layers,
         "weights": {entry["key"]: entry["weight"] for entry in payload.get("weights", [])},
     }
+    elevation_layer = next(
+        (layer for layer in payload.get("layers", []) if layer.get("key") == "elevation"), None
+    )
+    if elevation_layer:
+        # الوسيط يُحسب مرة عند البناء: البطاقة تقارن كل قيمة بوسيط المنطقة، وحسابه
+        # عند الرسم على 180 ألف خلية عمل لا معنى له في الهاتف.
+        values = sorted(elevation_layer["values"])
+        middle = len(values) // 2
+        median = (
+            values[middle]
+            if len(values) % 2
+            else round((values[middle - 1] + values[middle]) / 2, 1)
+        )
+        manifest["elevation"] = {
+            "medianM": median,
+            "minM": values[0],
+            "maxM": values[-1],
+            "cells": len(values),
+            "nativeResolutionDeg": elevation_layer.get("nativeResolutionDeg"),
+            "unit": "metres above sea level",
+        }
     if payload.get("rockClasses"):
         manifest["rockClasses"] = dict(payload["rockClasses"])
     score = payload.get("score")

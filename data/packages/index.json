@@ -183,8 +183,8 @@
       "system": "volcanic-highlands",
       "packageVersion": "2026-12-27-refit-logistic",
       "file": "sanaa-basin-01.nabaa.json",
-      "bytes": 3304346,
-      "checksum": "82f9f4d4b86a0333f0d1f1c8dd60f93983e5a47430b676bf160243284d9bb9b8",
+      "bytes": 4208480,
+      "checksum": "ff557f4833b29b2d8411ce4f581226b724d01c4e1fdaaa4104793b3e6b08e578",
       "builtAt": "2026-12-27T00:00:00Z",
       "sample": false,
       "bbox": {
@@ -216,6 +216,15 @@
           "sourceDate": "2012-09-12",
           "gaps": "مجموعة صخرية عريضة لا تكوين مسمّى: GLiM بمقياس 1:3,750,000 يقول «صخور رسوبية كربوناتية» ولا يقول «حجر عمران الجيري». الرمز من التسليم على شبكة 0.005°، معاين بأقرب جار على شبكة الحزمة.",
           "nativeResolutionDeg": 0.005
+        },
+        {
+          "key": "elevation",
+          "labelAr": "الارتفاع (م فوق سطح البحر)",
+          "kind": "factor",
+          "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi), ملف N15E043.hgt.gz",
+          "sourceDate": "2026-12-27",
+          "gaps": "متوسط ارتفاع الخلية من شبكة 1 ثانية قوسية. ارتفاع لا منسوب ماء: لا يقول شيئًا عن عمق الماء ولا عن الطبقة الحاملة.",
+          "nativeResolutionDeg": 0.0014987080103359312
         },
         {
           "key": "slope",
@@ -305,6 +314,14 @@
           "nameAr": "صخور بركانية قاعدية (بازلت)",
           "nameEn": "Basic volcanic rocks"
         }
+      },
+      "elevation": {
+        "medianM": 2405,
+        "minM": 1558,
+        "maxM": 3583,
+        "cells": 180729,
+        "nativeResolutionDeg": 0.0014987080103359312,
+        "unit": "metres above sea level"
       }
     }
   ]

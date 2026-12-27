@@ -89,6 +89,19 @@ def auc(scores: list[float], labels: list[int]) -> float | None:
     return wins / (len(positives) * len(negatives))
 
 
+# البحث الشبكي ينمو أُسّيًا مع عدد العوامل: 21^7 تركيب لا يُنفَّذ. الحزمة صارت
+# تحمل عوامل أكثر مما كان البحث يفترض، فالبحث يُحدّ صراحةً: أعلى العوامل وزنًا
+# كما أعلنتها الحزمة، وسقف للتركيبات يُرفض عنده البناء بدل أن يتوقف بلا كلمة.
+MAX_FACTORS_IN_SEARCH = 4
+MAX_COMBINATIONS = 20_000
+
+
+def select_search_factors(payload: dict, factor_keys: list[str]) -> list[str]:
+    declared = {entry["key"]: entry["weight"] for entry in payload.get("weights") or []}
+    ranked = sorted(factor_keys, key=lambda key: -declared.get(key, 0.0))
+    return ranked[:MAX_FACTORS_IN_SEARCH]
+
+
 def weight_grid(factor_keys: list[str], step: float = 0.1):
     """كل تركيبات الأوزان الموجبة التي مجموعها 1، بخطوة معروفة."""
     steps = int(round(1 / step))
@@ -400,7 +413,17 @@ def main() -> int:
         with open(args.package, encoding="utf-8") as handle:
             package = json.load(handle)
         payload = package["payload"]
-        factor_keys = [layer["key"] for layer in payload["layers"] if layer["kind"] == "factor"]
+        factor_keys = select_search_factors(
+            payload, [layer["key"] for layer in payload["layers"] if layer["kind"] == "factor"]
+        )
+        combinations = 1
+        for index in range(len(factor_keys)):
+            combinations = combinations * (int(round(1 / 0.1)) + 1) // (index + 1)
+        if combinations > MAX_COMBINATIONS:
+            raise SystemExit(
+                f"البحث عن الأوزان يحتاج {combinations} تركيبة، والحد {MAX_COMBINATIONS}. "
+                "قلّل العوامل أو ارفع الخطوة."
+            )
         rows = []
         for well in wells:
             cell = cell_of(payload, well["lat"], well["lon"])
@@ -441,6 +464,7 @@ def main() -> int:
             if best:
                 result.update(
                     status="calibrated",
+                    searched_factors=factor_keys,
                     folds=best[2],
                     metrics={"auc_mean_spatial_cv": round(best[0], 4),
                              "folds_used": best[2]},

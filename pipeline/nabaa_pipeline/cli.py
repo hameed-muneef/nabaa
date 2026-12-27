@@ -342,6 +342,19 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
     layers.extend(
         [
             {
+                "key": "elevation",
+                "labelAr": "الارتفاع (م فوق سطح البحر)",
+                "kind": "factor",
+                "source": source,
+                "sourceDate": today,
+                "gaps": (
+                    "متوسط ارتفاع الخلية من شبكة 1 ثانية قوسية. ارتفاع لا منسوب ماء: "
+                    "لا يقول شيئًا عن عمق الماء ولا عن الطبقة الحاملة."
+                ),
+                "nativeResolutionDeg": win.cell_size_deg,
+                "values": [int(round(value)) for value in elev],
+            },
+            {
                 "key": "slope",
                 "labelAr": "الانحدار (درجة)",
                 "kind": "factor",

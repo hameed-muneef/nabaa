@@ -5,8 +5,8 @@
   "schema_version": 1,
   "package_version": "2026-12-25-pilot",
   "built_at": "2026-12-25T04:04:14Z",
-  "checksum": "9f5af2b6757303828b8bdd38e0f2dd4688f1ec47295922f09851478c9b3b3592",
-  "bytes": 1976236,
+  "checksum": "0c914e435b959b341be753a35aafdd911f8485cb62bbd84324a73fea7817f243",
+  "bytes": 2246982,
   "bbox": {
     "west": 43.75093633,
     "south": 15.651123596,
@@ -78,6 +78,14 @@
       "nameEn": "Basic volcanic rocks"
     }
   },
+  "elevation": {
+    "medianM": 2347.0,
+    "minM": 1074,
+    "maxM": 3248,
+    "cells": 54056,
+    "nativeResolutionDeg": 0.0014981273408239647,
+    "unit": "metres above sea level"
+  },
   "layers": [
     {
       "key": "potential",
@@ -98,6 +106,17 @@
       "data_freshness_date": "2012-09-12",
       "resolution_m": null,
       "gaps": "مجموعة صخرية عريضة لا تكوين مسمّى: GLiM بمقياس 1:3,750,000 يقول «صخور رسوبية كربوناتية» ولا يقول «حجر عمران الجيري». الرمز من التسليم على شبكة 0.005°، معاين بأقرب جار على شبكة الحزمة.",
+      "normalised": null,
+      "empty_cells_filled": null
+    },
+    {
+      "key": "elevation",
+      "label_ar": "الارتفاع (م فوق سطح البحر)",
+      "kind": "factor",
+      "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi)",
+      "data_freshness_date": "2026-12-27",
+      "resolution_m": null,
+      "gaps": "متوسط ارتفاع الخلية من شبكة 1 ثانية قوسية. ارتفاع لا منسوب ماء: لا يقول شيئًا عن عمق الماء ولا عن الطبقة الحاملة.",
       "normalised": null,
       "empty_cells_filled": null
     },

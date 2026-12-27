@@ -10,10 +10,13 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 
 from .manifest import write_manifest
 from .package import PAYLOAD_KEYS, checksum_of, serialize
+from .derive import Window, mean_elevation
+from .hgt import mosaic, read_hgt
 from .rock import load_class_grid, load_mapping, resample_nearest, unknown_codes
 
 
@@ -95,6 +98,64 @@ def add_rock_class(path: str, rock_csv: str, mapping_path: str) -> dict:
         handle.write(body)
     write_manifest(path)
     return {"codes": used, "outsideCells": report["outsideCells"], "checksum": package["checksum"]}
+
+
+def add_elevation_layer(path: str, dem_dir: str) -> dict:
+    """يضيف طبقة elevation (متوسط الارتفاع لكل خلية) إلى حزمة قائمة.
+
+    الارتفاع يُقرأ من نفس ملفات SRTM التي اشتُق منها الانحدار والفرق الارتفاعي،
+    على شبكة الحزمة نفسها. الفرق الارتفاعي (relief) ليس ارتفاعًا: الأول مدى
+    محلي والثاني منسوب مطلق، ولا يُكتب أحدهما تحت اسم الآخر.
+    """
+    with open(path, encoding="utf-8") as handle:
+        package = json.load(handle)
+    payload = package["payload"]
+    grid, bbox = payload["grid"], payload["bbox"]
+    tiles = []
+    for lon in range(int(bbox["west"] // 1), int(bbox["east"] // 1) + 1):
+        name = f"N{int(bbox['north'] // 1):02d}E{lon:03d}"
+        tile_path = os.path.join(dem_dir, f"{name}.hgt.gz")
+        if not os.path.exists(tile_path):
+            raise SystemExit(f"ملف ارتفاع مفقود: {tile_path}")
+        tiles.append(read_hgt(tile_path, tile=name))
+    source_grid = mosaic(tiles) if len(tiles) > 1 else tiles[0]
+    win = Window(
+        west=bbox["west"], south=bbox["south"], east=bbox["east"], north=bbox["north"],
+        width=grid["width"], height=grid["height"],
+    )
+    elevation = [int(round(value)) for value in mean_elevation(source_grid, win)]
+    layer = {
+        "key": "elevation",
+        "labelAr": "الارتفاع (م فوق سطح البحر)",
+        "kind": "factor",
+        "source": "SRTM 1-arc-second عبر AWS Open Data (elevation-tiles-prod/skadi)",
+        "sourceDate": "2026-12-27",
+        "gaps": (
+            "متوسط ارتفاع الخلية من شبكة 1 ثانية قوسية. ارتفاع لا منسوب ماء: "
+            "لا يقول شيئًا عن عمق الماء ولا عن الطبقة الحاملة."
+        ),
+        "nativeResolutionDeg": grid["cellSizeDeg"],
+        "values": elevation,
+    }
+    payload["layers"] = [item for item in payload["layers"] if item.get("key") != "elevation"]
+    insert_at = next(
+        (index + 1 for index, item in enumerate(payload["layers"]) if item.get("key") == "rock-class"),
+        1,
+    )
+    payload["layers"].insert(insert_at, layer)
+    ordered = {key: payload[key] for key in PAYLOAD_KEYS if key in payload}
+    package["payload"] = ordered
+    package["checksum"] = checksum_of(ordered)
+    body = '{"payload":' + serialize(ordered) + ',"checksum":"' + package["checksum"] + '"}'
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(body)
+    write_manifest(path)
+    return {
+        "checksum": package["checksum"],
+        "minM": min(elevation),
+        "maxM": max(elevation),
+        "meanM": round(sum(elevation) / len(elevation), 1),
+    }
 
 
 def main(argv: list[str]) -> int:
