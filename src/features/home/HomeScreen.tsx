@@ -2,6 +2,7 @@ import { hrefFor } from '../../app/router';
 import { useDemoPackage } from '../../data/use-package';
 import { SYSTEM_LABELS } from '../../data/package-format';
 import { ar } from '../../i18n/ar';
+import { PackageLoading } from '../package-loading/PackageLoading';
 import './home-screen.css';
 
 export function HomeScreen() {
@@ -24,7 +25,7 @@ export function HomeScreen() {
         </div>
       ) : null}
 
-      {state.status === 'loading' ? <p className="home__muted">{ar.home.loading}</p> : null}
+      {state.status === 'loading' ? <PackageLoading state={state} /> : null}
 
       {state.status === 'error' ? (
         <div className="card">

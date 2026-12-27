@@ -332,6 +332,65 @@ export function parsePackage(raw: unknown): LoadResult {
   return { ok: true, pkg: { payload, checksum } };
 }
 
+export interface FetchProgress {
+  readonly receivedBytes: number;
+  /** null حين لا يعلن الخادم طول المحتوى (ضغط بلا طول معلن). */
+  readonly totalBytes: number | null;
+}
+
+/**
+ * يقرأ الحزمة ويبلّغ عن التقدّم. الحزمة تُجلب عند أول فتح لا مسبقًا: أول تشغيل
+ * يجب أن يفتح بسرعة، والتنزيل يحدث حين يطلب المستخدم الخريطة فعلًا.
+ */
+export async function fetchPackageWithProgress(
+  url: string,
+  onProgress?: (progress: FetchProgress) => void,
+): Promise<LoadResult> {
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch {
+    return { ok: false, errors: ['تعذر قراءة ملف الحزمة من التطبيق.'] };
+  }
+  if (!response.ok) {
+    return { ok: false, errors: [`ملف الحزمة غير موجود (${response.status}).`] };
+  }
+  const declared = Number(response.headers.get('content-length') ?? '');
+  const totalBytes = Number.isFinite(declared) && declared > 0 ? declared : null;
+  let text: string;
+  if (response.body && onProgress) {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        received += value.byteLength;
+        onProgress({ receivedBytes: received, totalBytes });
+      }
+    }
+    const merged = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    text = new TextDecoder('utf-8').decode(merged);
+  } else {
+    text = await response.text();
+    onProgress?.({ receivedBytes: text.length, totalBytes });
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { ok: false, errors: ['ملف الحزمة ليس JSON صالحًا.'] };
+  }
+  return parsePackage(raw);
+}
+
 /** يقرأ الحزمة من رابط ثابت داخل التطبيق (لا شبكة خارجية). */
 export async function fetchPackage(url: string): Promise<LoadResult> {
   let response: Response;

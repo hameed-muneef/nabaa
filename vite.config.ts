@@ -9,9 +9,9 @@ const appVersion = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'
   .version as string;
 
 /**
- * الحزمة الافتراضية وحدها تُحفظ مسبقًا: أول تشغيل ينزّل منطقة واحدة، والباقي
- * يأتي عند فتحه ويُحفظ بالتراكم. القائمة من ملف واحد لا من كل ما في المجلد،
- * لأن precache لكل المناطق ينمو مع كل منطقة نضيفها بلا سقف.
+ * الحزمة الافتراضية وحدها تُحفظ مسبقًا: واحدة لا كل ما في المجلد، فإضافة منطقة
+ * ثالثة لا تُثقل أول تشغيل. وحفظها يستحق كلفته: في APK تُضغط الحزمة إلى نحو
+ * 0.6 ميغابايت، وثمنها أن التطبيق يعمل بلا شبكة من أول تشغيل لا بعد أول فتح.
  */
 const packagesDir = resolve(process.cwd(), 'public/packages');
 const packageFiles = existsSync(packagesDir)
@@ -25,7 +25,6 @@ if (packageFiles.length > 0 && !packageFiles.includes(DEFAULT_PACKAGE_FILE)) {
       `المتاح: ${packageFiles.join(', ')}. اضبط VITE_DEFAULT_PACKAGE_FILE.`,
   );
 }
-
 export default defineConfig({
   // نسبي: نفس البناء يعمل على جذر النطاق وداخل مجلد فرعي (GitHub Pages أو أي مضيف ثابت).
   base: './',
@@ -59,7 +58,7 @@ export default defineConfig({
         // ما يجب أن يعمل بلا شبكة: هيكل التطبيق، وحزمة المنطقة، وطبقاتها المتجهة والصورية.
         // صور القمر الصناعي والخرائط الأساسية ليست هنا: تأتي من الشبكة وتُحفظ بالتراكم أدناه.
         globPatterns: ['**/*.{js,css,html,svg,woff,woff2}', 'layers/*', 'templates/*'],
-        // حزمة واحدة فقط تُحفظ مسبقًا؛ غيرها يُجلب عند فتحه ويُحفظ بالتراكم أدناه.
+        // حزمة واحدة فقط: الافتراضية. غيرها يُجلب عند فتحه ويُحفظ بالتراكم أدناه.
         additionalManifestEntries: packageFiles.includes(DEFAULT_PACKAGE_FILE)
           ? [{ url: `packages/${DEFAULT_PACKAGE_FILE}`, revision: null }]
           : [],
@@ -67,7 +66,8 @@ export default defineConfig({
         navigateFallbackDenylist: [/\/api\//],
         runtimeCaching: [
           {
-            // حزمة منطقة فُتحت مرة: تبقى على الجهاز، فلا تُنزّل مرتين.
+            // حزمة منطقة فُتحت مرة: تبقى على الجهاز، فلا تُنزّل مرتين. أول فتح
+            // ينزّلها بتقدّم ظاهر، وبعدها تعمل بلا شبكة.
             urlPattern: /\/packages\/[^/]+\.nabaa\.json$/,
             handler: 'CacheFirst',
             options: {

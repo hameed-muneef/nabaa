@@ -38,6 +38,12 @@ export const ar = {
     loadFailed: 'تعذر تحميل حزمة المنطقة',
   },
 
+  packageLoading: {
+    title: 'جارٍ تنزيل حزمة المنطقة…',
+    titlePercent: (n: number) => `جارٍ تنزيل حزمة المنطقة… ${n}%`,
+    note: 'تنزيل مرة واحدة. بعدها تعمل هذه المنطقة بلا شبكة.',
+  },
+
   honesty: {
     title: 'ما لا يعد به نبع',
     items: [

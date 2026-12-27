@@ -9,6 +9,7 @@ import { SYSTEM_LABELS, findLayer } from '../../data/package-format';
 import { useDemoPackage } from '../../data/use-package';
 import { assess, type Candidate, type RefusalCode } from '../../domain/ranking';
 import { ar } from '../../i18n/ar';
+import { PackageLoading } from '../package-loading/PackageLoading';
 import { parseCoordinate } from '../../lib/arabic-digits';
 import './assessment-screen.css';
 
@@ -67,7 +68,7 @@ export function AssessmentScreen({ query }: AssessmentScreenProps) {
     );
   }
 
-  if (state.status === 'loading') return <p className="assess__lead">{ar.home.loading}</p>;
+  if (state.status === 'loading') return <PackageLoading state={state} />;
   if (state.status === 'error') {
     return (
       <div className="card">

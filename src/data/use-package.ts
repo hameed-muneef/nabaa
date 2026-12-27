@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { fetchPackage, type LoadResult } from './package-loader';
+import { fetchPackageWithProgress, type FetchProgress, type LoadResult } from './package-loader';
 import type { RegionPackage } from './package-format';
 
 // المسار من قاعدة النشر لا من جذر النطاق: التطبيق قد يُخدَم داخل مجلد فرعي.
@@ -51,7 +51,11 @@ export function packageUrl(): string {
 }
 
 export type PackageState =
-  | { readonly status: 'loading' }
+  | {
+      readonly status: 'loading';
+      readonly receivedBytes: number;
+      readonly totalBytes: number | null;
+    }
   | { readonly status: 'error'; readonly errors: readonly string[] }
   | { readonly status: 'ready'; readonly pkg: RegionPackage };
 
@@ -64,13 +68,20 @@ export function useDemoPackage(): PackageState {
       ? cached.ok
         ? { status: 'ready', pkg: cached.pkg }
         : { status: 'error', errors: cached.errors }
-      : { status: 'loading' },
+      : { status: 'loading', receivedBytes: 0, totalBytes: null },
   );
 
   useEffect(() => {
     if (cached) return;
     let alive = true;
-    void fetchPackage(packageUrl()).then((result) => {
+    void fetchPackageWithProgress(packageUrl(), (progress: FetchProgress) => {
+      if (!alive) return;
+      setState({
+        status: 'loading',
+        receivedBytes: progress.receivedBytes,
+        totalBytes: progress.totalBytes,
+      });
+    }).then((result) => {
       cached = result;
       if (!alive) return;
       setState(

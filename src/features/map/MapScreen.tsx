@@ -10,6 +10,7 @@ import { LAYER_COPY, MAP_COPY, type LayerGroup } from '../../i18n/map-copy';
 
 const MAP_GROUPS: readonly LayerGroup[] = ['answer', 'context', 'density', 'limits'];
 import { ar } from '../../i18n/ar';
+import { PackageLoading } from '../package-loading/PackageLoading';
 import { parseCoordinate } from '../../lib/arabic-digits';
 import { COVERAGE } from '../../domain/coverage';
 import { clipGeoJsonToBBox } from './clip';
@@ -575,7 +576,7 @@ export function MapScreen() {
     }
   }, [visible, surfaces]);
 
-  if (state.status === 'loading') return <p className="map__muted">{ar.home.loading}</p>;
+  if (state.status === 'loading') return <PackageLoading state={state} />;
   if (state.status === 'error') {
     return (
       <div className="card">
