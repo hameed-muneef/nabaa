@@ -472,14 +472,46 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
             "nativeResolutionDeg": rock_report["nativeResolutionDeg"],
             "values": rock_values,
         }
+        # طبقة الملاءمة الجيولوجية تُشتق من الأصناف نفسها: لكل صنف درجة ملاءمة
+        # معلنة في التربيط. بلا هذه الطبقة يرفض المحرك إعطاء درجة لأي نقطة في
+        # المنطقة («الخريطة الجيولوجية غير متاحة»)، وهي المعلومة نفسها التي كانت
+        # تحملها طبقة geology في الحزم الأخرى.
+        scores = mapping.get("suitability_score") or {}
+        missing_scores = [
+            code for code in used if mapping["code_to_class"][str(code)] not in scores
+        ]
+        if missing_scores:
+            raise SystemExit(
+                f"أصناف بلا درجة ملاءمة في التربيط: {missing_scores}. لا تُخمَّن درجة."
+            )
+        geology_values = [
+            int(round(100 * scores[mapping["code_to_class"][str(code)]])) for code in rock_values
+        ]
+        geology_layer = {
+            "key": "geology",
+            "labelAr": "ملاءمة الوحدة الصخرية (GLiM)",
+            "kind": "factor",
+            "source": mapping.get("source", "GLiM v1.0")
+            + "؛ درجات الملاءمة لكل صنف منقولة عن تربيط التسليم",
+            "sourceDate": "2012-09-12",
+            "gaps": (
+                "ملاءمة مجموعة صخرية لا خصائص تكوين: GLiM بمقياس 1:3,750,000 يعطي "
+                "مجموعات عريضة، ودرجة كل مجموعة (رواسب غير متماسكة 1.0، بازلت 0.4، "
+                "متحولة 0.1) اختيار منهجي لا قياس غلّة. الطبقة مشتقة من أصناف "
+                "rock-class نفسها، ومقياسها 0.005°."
+            ),
+            "nativeResolutionDeg": rock_report["nativeResolutionDeg"],
+            "values": geology_values,
+        }
         print(
             f"صنف الصخر: {len(used)} صنفًا، {rock_report['cells']} خلية، "
-            f"خارج الشبكة {rock_report['outsideCells']}",
+            f"خارج الشبكة {rock_report['outsideCells']}؛ وملاءمة جيولوجية مشتقة منه",
             file=sys.stderr,
         )
 
     if rock_layer is not None:
         layers.insert(1, rock_layer)
+        layers.insert(2, geology_layer)
     if rock_classes is not None:
         payload["rockClasses"] = rock_classes
     if score_block is not None:

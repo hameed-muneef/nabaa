@@ -168,7 +168,15 @@ export function MapScreen() {
   vectorsRef.current = vectors;
   densityRef.current = density;
   const pkg = state.status === 'ready' ? state.pkg : null;
-  const cellM = pkg ? Math.round(pkg.payload.grid.cellSizeDeg * 110_574) : 166;
+  // سطح الأولوية يُعاد معاينته من دقة أصلية أعلنَتها الحزمة، وقد تكون أخشن من
+  // شبكة الحزمة (سطح صنعاء 0.005° على شبكة 0.0015°). الرقم المعروض يأتي من
+  // الطبقة نفسها، لا من شبكة الحزمة، وإلا قال النص دقة لا يحملها السطح.
+  const cellM = pkg
+    ? Math.round(
+        (pkg.payload.layers.find((layer) => layer.kind === 'potential')?.nativeResolutionDeg ??
+          pkg.payload.grid.cellSizeDeg) * 110_574,
+      )
+    : 166;
   // الثقة من الحزمة نفسها: بلا معايرة على آبار معروفة النتيجة تبقى منخفضة،
   // والسطح يُخفَّف كي لا يبدو أكثر ثقة مما هو.
   const calibrated = pkg ? pkg.payload.calibration.calibrated : false;

@@ -183,8 +183,8 @@
       "system": "volcanic-highlands",
       "packageVersion": "2026-12-27-refit-logistic",
       "file": "sanaa-basin-01.nabaa.json",
-      "bytes": 4208480,
-      "checksum": "ff557f4833b29b2d8411ce4f581226b724d01c4e1fdaaa4104793b3e6b08e578",
+      "bytes": 4771327,
+      "checksum": "8776f4115b4efc04decd8e4bd8917ebc0f6c04f75e37458af860f2d442578a28",
       "builtAt": "2026-12-27T00:00:00Z",
       "sample": false,
       "bbox": {
@@ -215,6 +215,15 @@
           "source": "GLiM v1.0 first-level lithological classes, Hartmann & Moosdorf 2012, 1:3,750,000",
           "sourceDate": "2012-09-12",
           "gaps": "مجموعة صخرية عريضة لا تكوين مسمّى: GLiM بمقياس 1:3,750,000 يقول «صخور رسوبية كربوناتية» ولا يقول «حجر عمران الجيري». الرمز من التسليم على شبكة 0.005°، معاين بأقرب جار على شبكة الحزمة.",
+          "nativeResolutionDeg": 0.005
+        },
+        {
+          "key": "geology",
+          "labelAr": "ملاءمة الوحدة الصخرية (GLiM)",
+          "kind": "factor",
+          "source": "GLiM v1.0 first-level lithological classes, Hartmann & Moosdorf 2012, 1:3,750,000؛ درجات الملاءمة لكل صنف منقولة عن تربيط التسليم",
+          "sourceDate": "2012-09-12",
+          "gaps": "ملاءمة مجموعة صخرية لا خصائص تكوين: GLiM بمقياس 1:3,750,000 يعطي مجموعات عريضة، ودرجة كل مجموعة (رواسب غير متماسكة 1.0، بازلت 0.4، متحولة 0.1) اختيار منهجي لا قياس غلّة. الطبقة مشتقة من أصناف rock-class نفسها، ومقياسها 0.005°.",
           "nativeResolutionDeg": 0.005
         },
         {
