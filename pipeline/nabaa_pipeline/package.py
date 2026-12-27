@@ -434,6 +434,15 @@ def validate_package(package: dict[str, Any]) -> list[str]:
                 f"الطبقة «{layer.get('key')}» تدّعي دقة أدق من شبكة الحزمة: "
                 f"{native}° على خلية {cell}°."
             )
+    # المحرك في التطبيق يرفض إعطاء درجة بلا طبقة geology، فالحزمة التي لا تحملها
+    # حزمة لا تستطيع أن تعمل في منطقتها. الحارس يسمّي الطبقة الناقصة.
+    layer_keys = {layer.get("key") for layer in layers}
+    for required_key in ("potential", "geology"):
+        if required_key not in layer_keys:
+            errors.append(
+                f"الحزمة بلا طبقة «{required_key}»: المحرك لا يعطي درجة بدونها، "
+                "فلا تُشحن حزمة يُرفض فيها كل نقطة."
+            )
     kinds = {layer.get("kind") for layer in layers}
     if "potential" not in kinds:
         errors.append("الحزمة بلا طبقة أولوية.")

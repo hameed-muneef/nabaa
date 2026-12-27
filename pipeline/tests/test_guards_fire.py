@@ -39,6 +39,7 @@ def good_payload() -> dict:
     layers = []
     for key, kind, native in (
         ("potential", "potential", 0.005),
+        ("geology", "factor", CELL),
         ("slope", "factor", CELL),
         ("terrain-hazard", "mask", CELL),
     ):
@@ -176,6 +177,14 @@ CASES = {
     "layer finer than grid": (
         lambda p: p["layers"][1].__setitem__("nativeResolutionDeg", CELL / 4),
         "أدق من شبكة الحزمة",
+    ),
+    "layer the engine requires is missing": (
+        lambda p: p["layers"].pop(1),
+        "بلا طبقة «geology»",
+    ),
+    "potential layer missing": (
+        lambda p: p["layers"].pop(0),
+        "بلا طبقة «potential»",
     ),
     "layer value count": (
         lambda p: p["layers"][0]["values"].pop(),
