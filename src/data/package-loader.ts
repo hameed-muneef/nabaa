@@ -359,10 +359,10 @@ export function parsePackage(raw: unknown): LoadResult {
     if (cuts.length !== 2 || !cuts.every((cut) => typeof cut === 'number')) {
       errors.push('سطح الدرجة بلا قطعتي رتبة معلنتين.');
     }
-    if (wells && score.instrument && provenance && provenance.kind !== 'six-factor-refit') {
+    if (wells && typeof wells.resolvedCount === 'number' && wells.resolvedCount > 0 && score.instrument && provenance && provenance.kind !== 'six-factor-refit') {
       errors.push('الحزمة تحمل نتيجة آبار وسطحها ليس من الستة عوامل.');
     }
-  } else if (wells) {
+  } else if (wells && typeof wells.resolvedCount === 'number' && wells.resolvedCount > 0) {
     errors.push('الحزمة تحمل نتيجة آبار بلا سطح درجة.');
   }
 

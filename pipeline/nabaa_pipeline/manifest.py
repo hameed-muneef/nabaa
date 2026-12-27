@@ -17,6 +17,12 @@ import json
 import os
 from typing import Any
 
+DEPTH_BIN_NOTE = (
+    "تبويب «أقل من 100 م» دمج لثلاث فئات مسجّلة في السجل: أقل من 30، و30–60، وأقل "
+    "من 100 (5 و1 و212 بئرًا على مستوى البلد). التسمية تصف دمجًا لا فئة واحدة، "
+    "فمن يطبع الفئات المفردة لاحقًا لن يطابق هذا الرقم."
+)
+
 DERIVED_NOTE = (
     "هذا المانيفست مولَّد من الحزمة. لا تُحرّره بيد: أي رقم فيه يأتي من الحزمة، "
     "والحقول المنهجية تأتي من <region>.manifest-context.json."
@@ -184,6 +190,8 @@ def build_manifest(package_path: str, context_path: str | None = None) -> dict[s
     block = payload.get("wells")
     if isinstance(block, dict):
         # أرقام الكتلة تُنسخ كما هي: المانيفست لا يعيد حسابها ولا يفسّرها.
+        # total هو عدد النقاط المسجّلة، وresolved هو ما له حالة محلولة.
+        wells["total"] = int(block.get("count") or 0)
         wells["resolved"] = int(block.get("resolvedCount") or 0)
         wells["resolved_statuses"] = list(block.get("resolvedStatuses") or [])
         wells["status_counts"] = dict(block.get("statusCounts") or {})
@@ -194,6 +202,7 @@ def build_manifest(package_path: str, context_path: str | None = None) -> dict[s
         wells["by_type"] = dict(block.get("byType") or {})
         wells["depth_bins"] = list(block.get("depthBins") or [])
         wells["depth_source"] = block.get("depthSource")
+        wells["depth_bin_note"] = DEPTH_BIN_NOTE
         wells["bore_status_by_depth"] = (block.get("byType") or {}).get("bore", {}).get("statusByDepth")
         wells["bore_status_by_depth_unbinned"] = (
             (block.get("byType") or {}).get("bore", {}).get("statusByDepthUnbinned")

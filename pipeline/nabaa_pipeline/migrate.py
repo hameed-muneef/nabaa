@@ -18,6 +18,7 @@ from .package import PAYLOAD_KEYS, checksum_of, serialize
 from .derive import Window, mean_elevation
 from .hgt import mosaic, read_hgt
 from .rock import load_class_grid, load_mapping, resample_nearest, unknown_codes
+from .wells import build_block, read_register, select
 
 
 def add_native_resolution(path: str) -> list[str]:
@@ -155,6 +156,68 @@ def add_elevation_layer(path: str, dem_dir: str) -> dict:
         "minM": min(elevation),
         "maxM": max(elevation),
         "meanM": round(sum(elevation) / len(elevation), 1),
+    }
+
+
+def add_wells_block(path: str, register_csv: str, *, source: str, source_date: str,
+                    depth_by_id: str | None = None) -> dict:
+    """يبني كتلة الآبار في حزمة قائمة من سجل خارجي، بلا إعادة بناء بقية الطبقات.
+
+    الدمج بالمعرّف لا بالإضافة: صفوف تقع في مستطيلين متقاطعين تُحسب مرة واحدة،
+    وإلا ضاعف أي مجموع يمتد على المستطيلين 584 بئرًا.
+    """
+    with open(path, encoding="utf-8") as handle:
+        package = json.load(handle)
+    payload = package["payload"]
+    rows = read_register(register_csv)
+    seen_ids: set[str] = set()
+    unique_rows = []
+    duplicates = 0
+    for row in rows:
+        identifier = str(row.get("id", "")).strip()
+        if identifier in seen_ids:
+            duplicates += 1
+            continue
+        seen_ids.add(identifier)
+        unique_rows.append(row)
+    depth = None
+    if depth_by_id:
+        from .wells import read_depth_by_id
+
+        depth = read_depth_by_id(depth_by_id)
+    points, selection = select(unique_rows, payload["bbox"], depth_by_id=depth)
+    selection["duplicateIds"] = duplicates
+    block = build_block(
+        points,
+        source=source,
+        source_date=source_date,
+        bbox=payload["bbox"],
+        rows_in_source_file=len(rows),
+        selection=selection,
+        depth_source="wec_map" if depth else "لا تبويب عمق متاح لهذه المنطقة",
+    )
+    payload["wells"] = block
+    payload["wellBaseline"] = {
+        "count": block["resolvedCount"],
+        "source": source,
+        "note": (
+            "مواقع مسجّلة بلا حالة: لا نسبة جفاف تُحسب، ولا عمق مسجّل. "
+            "الحصر بالمستطيل لا بالمحافظة."
+        ),
+    }
+    ordered = {key: payload[key] for key in PAYLOAD_KEYS if key in payload}
+    package["payload"] = ordered
+    package["checksum"] = checksum_of(ordered)
+    body = '{"payload":' + serialize(ordered) + ',"checksum":"' + package["checksum"] + '"}'
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(body)
+    write_manifest(path)
+    return {
+        "checksum": package["checksum"],
+        "count": block["count"],
+        "typeCounts": block["typeCounts"],
+        "resolvedCount": block["resolvedCount"],
+        "duplicateIds": duplicates,
     }
 
 

@@ -309,9 +309,12 @@ def score_errors(payload: dict[str, Any]) -> list[str]:
 
     errors: list[str] = []
     score = payload.get("score")
-    has_wells = payload.get("wells") is not None
+    block = payload.get("wells") or {}
+    # السطح مطلوب متى حملت الحزمة نتيجة تُبنى عليها نسبة. حزمة فيها مواقع بلا
+    # حالة (عمران) لا تدّعي نسبة، فلا يُطلب منها سطح.
+    has_outcomes = isinstance(block.get("resolvedCount"), int) and block["resolvedCount"] > 0
     if score is None:
-        if has_wells:
+        if has_outcomes:
             errors.append("الحزمة تحمل نتيجة آبار بلا سطح درجة: البطاقة تعد بستة عوامل ولا سطح يصدّقها.")
         return errors
 
@@ -359,7 +362,7 @@ def score_errors(payload: dict[str, Any]) -> list[str]:
         for factor, value in sd.items():
             if not isinstance(value, (int, float)) or value <= 0:
                 errors.append(f"انحراف العامل {factor} غير صالح ({value!r}).")
-    if has_wells and kind != "six-factor-refit":
+    if has_outcomes and kind != "six-factor-refit":
         errors.append(
             f"الحزمة تحمل نتيجة آبار وسطحها من نوع {kind!r} لا من الستة عوامل المُعاد ضبطها."
         )
