@@ -36,6 +36,17 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PACKAGE = os.path.join(REPO, "data", "packages", "ye-highlands-01.nabaa.json")
 
 
+@pytest.fixture(autouse=True)
+def isolated_package_dir(tmp_path, monkeypatch):
+    """السجل يؤرشف نسخة لكل إصدار في settings.package_dir. في الاختبار يكون
+    مجلدًا مؤقتًا، وإلا كتبت الاختبارات ملفات في المستودع نفسه."""
+    from app.config import settings
+
+    target = tmp_path / "packages"
+    target.mkdir()
+    monkeypatch.setattr(settings, "package_dir", str(target), raising=False)
+
+
 @pytest.fixture(scope="module")
 def conn():
     connection = psycopg.connect(URL, autocommit=True)
@@ -216,7 +227,7 @@ def test_registry_refuses_tampered_package(tmp_path, clean, key_file):
         PostgisRegistry(URL).register(str(tampered))
 
 
-def test_api_reads_from_postgis(clean, key_file, monkeypatch):
+def test_api_reads_from_postgis(clean, key_file, monkeypatch, tmp_path):
     """الخدمة نفسها، بمتجر PostGIS وسجل PostGIS، لا متجر ملفات."""
     from fastapi.testclient import TestClient
 
@@ -228,9 +239,17 @@ def test_api_reads_from_postgis(clean, key_file, monkeypatch):
     monkeypatch.setenv("NABAA_ADMIN_TOKEN", "test-token")
     monkeypatch.setenv("NABAA_APP_KEY", "test-app-key")
     monkeypatch.setattr(settings, "database_url", URL, raising=False)
-    monkeypatch.setattr(
-        settings, "package_dir", os.path.join(REPO, "data", "packages"), raising=False
+    # مجلد حزم مؤقت: الخدمة تقرأ الفهرس منه، والتسجيل يؤرشف نسخة تحته.
+    # لو أشرنا إلى مجلد المستودع لكتبت الاختبارات ملفات في الشجرة نفسها.
+    import shutil
+
+    package_dir = tmp_path / "packages"
+    package_dir.mkdir(exist_ok=True)
+    shutil.copy(PACKAGE, package_dir / os.path.basename(PACKAGE))
+    shutil.copy(
+        os.path.join(REPO, "data", "packages", "index.json"), package_dir / "index.json"
     )
+    monkeypatch.setattr(settings, "package_dir", str(package_dir), raising=False)
 
     with TestClient(app) as client:
         health = client.get("/healthz").json()

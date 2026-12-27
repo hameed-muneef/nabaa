@@ -20,7 +20,8 @@ describe('نطاق العمل المعلن', () => {
   });
 
   it('حدود البيانات حواف خلايا كاملة داخل الحد المعلن 15.65–16.00 / 43.75–44.10', () => {
-    expect(COVERAGE.south).toBeCloseTo(15.65, 6);
+    // حافة آخر صف فعلي، لا الحد المطلوب: الحزمة لا تدّعي أرضًا لا تحملها.
+    expect(COVERAGE.south).toBeCloseTo(15.651123596, 8);
     expect(COVERAGE.west).toBeCloseTo(43.75093633, 8);
     expect(COVERAGE.east).toBeCloseTo(44.1, 6);
     expect(COVERAGE.north).toBeCloseTo(15.998689139, 8);
