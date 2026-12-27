@@ -1,0 +1,269 @@
+{
+  "districts": [
+    "خمر",
+    "خارف",
+    "بني صريم"
+  ],
+  "time_window": {
+    "start": "2025-03-01",
+    "end": "2026-03-01"
+  },
+  "structure": {
+    "lineaments": 134,
+    "gem_active_faults_in_window": 0,
+    "source": "خطوط مستخرجة آليًا من SRTM (Canny + Hough احتمالي، تصفية بطول ≥ 2 كم)، مدمجة مع GEM Global Active Faults (CC BY-SA)",
+    "caveat": "«فوالق محتملة وخطوط هيكلية»، لا فوالق مرسومة: قد تكون حدود وحدات صخرية أو خطوط تصريف. GEM النشطة لا تحوي أي فالق داخل هذه النافذة، فكل ما هنا مستخرج من التضاريس."
+  },
+  "insar": {
+    "source": "Sentinel-1 InSAR، path 6 frame 539 هابط، 88 زوجًا من 89 تاريخًا 2024-01-23 إلى 2026-12-09، معالجة ASF HyP3 (INSAR_ISCE_MULTI_BURST، ISCE2 2.6.5)، تجميع 640 م",
+    "period": "2024-01-23 إلى 2026-12-09",
+    "pairs": 88,
+    "geometry": "path 6، frame 539، هابط، burst 006_011721_IW1 و006_011720_IW1",
+    "grid": "EPSG:32638، 640 م، 163×91",
+    "sign": "موجب = بعيدًا عن القمر = هبوط",
+    "rule": {
+      "min_coverage": 0.95,
+      "sigma_multiple": 3.0,
+      "warning_rate_mm_yr": 4.0,
+      "severe_rate_mm_yr": 8.0,
+      "neighbour_rule": "6 من 8 للتحذير، 7 من 8 للحجب"
+    },
+    "stats": {
+      "cores": {
+        "Kharif": {
+          "los_rate_mm_yr": 3.99,
+          "sigma_mm_yr": 0.54,
+          "sigma_multiple": 7.3,
+          "vertical_indicative_mm_yr": 4.72,
+          "flagged_cells": 9,
+          "max_severity": 1
+        },
+        "Khamir": {
+          "los_rate_mm_yr": 2.81,
+          "sigma_mm_yr": 2.34,
+          "sigma_multiple": 1.2,
+          "vertical_indicative_mm_yr": 3.32,
+          "flagged_cells": 0,
+          "max_severity": 0
+        },
+        "Bani Suraim": {
+          "los_rate_mm_yr": 1.84,
+          "sigma_mm_yr": 1.96,
+          "sigma_multiple": 0.9,
+          "vertical_indicative_mm_yr": 2.18,
+          "flagged_cells": 0,
+          "max_severity": 0
+        }
+      },
+      "cells_severe": 64,
+      "cells_warning": 324,
+      "cells_total": 14833,
+      "coverage_median": 1.0,
+      "valid_rate_cells": 7674
+    },
+    "statements": {
+      "Kharif": "سرعة هبوط على خط النظر +4.0 ± 0.5 مم/سنة (8.6 سيغما)، 2024-01-23 إلى 2026-12-09، هابط؛ رأسية إرشادية ~4.8 مم/سنة.",
+      "Khamir": "لا حركة تُكتشف فوق أرضية الضوضاء، نحو ±3 مم/سنة — ليست سرعة.",
+      "Bani Suraim": "لا حركة تُكتشف فوق أرضية الضوضاء، نحو ±3 مم/سنة — ليست سرعة."
+    },
+    "caveats": [
+      "أُزيل ميل مستوٍ لكل زوج، فالهبوط الإقليمي الواسع مستبعد بالبناء.",
+      "هندسة واحدة هابطة: خط النظر يخلط الرأسية والأفقية.",
+      "السيغما تفترض ضوضاء بيضاء؛ التضخيم للارتباط الزمني يُبقي خريف فوق 2 سيغما.",
+      "بقع ±10 مم/سنة بعيدًا عن النوى غلاف جوي وبقايا فكّ طور، وليست خطرًا."
+    ],
+    "credit": "Contains modified Copernicus Sentinel data 2024-2026, processed by ESA; InSAR products processed by ASF DAAC HyP3.",
+    "manifest_files": [
+      "data/insar/subsidence_manifest.json",
+      "data/insar/subsidence_manifest.md"
+    ]
+  },
+  "context": {
+    "gravity": {
+      "dataset": "GGMplus V1.0 (2013), Curtin University",
+      "citation": "Hirt, Claessens, Fecher, Kuhn, Pail, Rexer (2013), doi:10.1002/grl.50838",
+      "resolution_m": 220,
+      "raw_field_mGal": {
+        "min": 978540.4,
+        "max": 978601.3,
+        "mean": 978573.5,
+        "valid_cells": 37796,
+        "empty_cells": 12655
+      },
+      "status": "متاح ومحمّل، غير مفسَّر، وغير مضاف كطبقة في الحزمة",
+      "role": "إرشاد إقليمي فقط بعد تصفية رسمية؛ غير مستخدم في الترتيب",
+      "reduction": "لم تُطبَّق تصفية موثوقة: طرح الجاذبية الطبيعية (Somigliana) ثم تصحيح الهواء الحر أعطى شذوذًا غير معقول، فالقيم الخام لا تُقرأ كشذوذ بوجيه أو هواء حر."
+    }
+  },
+  "not_built": [
+    {
+      "key": "subsidence",
+      "reason": "لا طبقة هبوط InSAR لهذه النافذة؛ طبقة الحجب تضاريسية فقط."
+    },
+    {
+      "key": "wells",
+      "reason": "خدمة GWR العامة لا تحوي أي سجل حفر داخل نافذة عمران (أقصى شمال 15.88°)."
+    },
+    {
+      "key": "mapped-faults",
+      "reason": "GEM Global Active Faults لا تحوي أي فالق داخل النافذة (تحقق من الملف الكامل: صفر تقاطع). الموجود طبقة «فوالق محتملة وخطوط هيكلية» مستخرجة من DEM، وليست فوالق مرسومة."
+    }
+  ],
+  "wells_reference": {
+    "count": 1070,
+    "with_water_level": 737,
+    "records_outside_window": 247,
+    "source": "Yemen NWRMIS national groundwater database (water-quality and water-level records), published as Groundwater Relief feature service YEM_NWRMIS_WQ",
+    "source_url": "https://services2.arcgis.com/gmEC1e2ecZnyynki/arcgis/rest/services/YEM_NWRMIS_WQ/FeatureServer/0",
+    "source_date": "2002-2014",
+    "coordinate_type": "unknown",
+    "well_status": "unknown",
+    "not_calibration": true,
+    "gaps": "طبقة مرجعية للعرض فقط، وليست معايرة: كل سجل فيها بئر أنتج ماءً، ولا يوجد فيها بئر جاف واحد، فمن يعاير بها يعلّم النموذج أن كل مكان ينجح. ولا يحمل أي سجل فيها عمق حفر ولا حالة بئر: الحالة «غير معروفة» في كل الصفوف. الإحداثيات بلا طريقة مسح معلنة، فليست قياس GPS عند رأس البئر. القيم قديمة: 2002-2014، ومعظمها 2005-2009. المنسوب عمق تحت سطح الأرض بالمتر، والملوحة توصيل كهربائي EC بميكروسيمنز/سم كما يعطيها المصدر، لا TDS. والثقة في أي نتيجة في هذه الحزمة تبقى «منخفضة»: هذه الطبقة لا ترفعها."
+  },
+  "calibration_methods": {
+    "classification": {
+      "question": "أين ينجح الحفر؟",
+      "status": "insufficient_wells",
+      "metrics": null,
+      "requires": "آبار بنتيجة معروفة (نجاح/جاف) داخل النافذة",
+      "note": "لا معايرة: 0 بئرًا موثّقًا (نجاح 0، جاف 0). المطلوب 20 على الأقل، و5 من كل صنف. الأوزان تبقى كما وضعها الخبير، والثقة لا تتجاوز «منخفضة»."
+    },
+    "depth_regression": {
+      "question": "كم عمق الماء هنا؟",
+      "method": "ridge-regression-depth-to-water",
+      "layers_only": {
+        "n": 736,
+        "folds_used": 14,
+        "r2_pooled": -0.13,
+        "mae_m": 37.8,
+        "baseline_mae_m": 38.3
+      },
+      "with_elevation_diagnostic": {
+        "n": 736,
+        "r2_pooled": -0.385,
+        "mae_m": 39.9
+      },
+      "spatial_interpolation": {
+        "method": "inverse-distance-weighted-depth-to-water",
+        "n": 722,
+        "r2_pooled": 0.374,
+        "mae_m": 26.2,
+        "nearest_well_mae_m": 29.3,
+        "baseline_mae_m": 38.3
+      },
+      "confidence_effect": "لا شيء: هذا لا يرفع سقف الثقة، ولا يعاير أوزان التصنيف.",
+      "report": "docs/reports/amran-depth-regression.md"
+    }
+  },
+  "weight_changes": [
+    {
+      "at": "2026-12-25T05:00:34Z",
+      "from": {
+        "geology": 0.25,
+        "structure": 0.15,
+        "ndvi": 0.15,
+        "vv-db": 0.1,
+        "rain": 0.1,
+        "slope": 0.15,
+        "relief": 0.1
+      },
+      "to": {
+        "geology": 0.28,
+        "structure": 0.05,
+        "ndvi": 0.17,
+        "vv-db": 0.13,
+        "rain": 0.12,
+        "slope": 0.15,
+        "relief": 0.1
+      },
+      "reason_ar": "خُفِّض وزن عامل الهيكل من 0.15 إلى 0.05 بدليل ميداني من خمسة آبار في عنقود واحد بخارف: العامل هو ما رفع الآبار الجافة فوق الآبار الناجحة في المقارنات الست كلها، لأن الخطوط الهيكلية في الحزمة مستخرجة آليًا من التضاريس (Canny + Hough) وليست فوالق مرسومة، ولا تحمل دليلًا على وجود ماء. أُبقي له 0.05 لأن الخطوط ظاهرة حقيقية في التضاريس، ولأن الحزمة لا تحمل أي معلومة هيكلية أخرى، و0.05 كافية لتُبقي الفرق بين خلية على خط وخلية بعيدة عنه نقطتين لا ستًا. وُزِّع الفرق على العوامل المقيسة: الجيولوجيا (خريطة منشورة) 0.25→0.28، وNDVI 0.15→0.17، ورطوبة الرادار 0.10→0.13، والأمطار 0.10→0.12. لم يُزَد عامل الإغاثة لأنه هو نفسه تحت الشك (يطبّع على مدى 2-658 م فيعاقب قيعان الأودية). ولم تُعاير الأوزان على خمس نقاط: خمس نقاط لا تكفي، والتوفيق عليها توفيق زائف. تُعاد المعايرة عند وجود 20 بئرًا بنتيجة معروفة على الأقل، 5 من كل صنف.",
+      "method": "manual retune on field evidence, not calibration",
+      "refit_when": "عند وجود 20 بئرًا بنتيجة معروفة داخل النافذة على الأقل، 5 من كل صنف"
+    }
+  ],
+  "weights_note": "الأوزان يدوية، لا معايَرة. غُيّر وزن الهيكل من 0.15 إلى 0.05 في 2026-12-25 بدليل خمسة آبار ميدانية أخطأ فيها العامل في المقارنات كلها. لم تُوفَّق الأوزان على خمس نقاط. تُعاد المعايرة عند وجود 20 بئرًا بنتيجة معروفة داخل النافذة، 5 من كل صنف.",
+  "cv_metrics": null,
+  "wells": {
+    "verified": 0,
+    "with_outcome": 0,
+    "note": "صفر بئر بنتيجة معروفة: لا معايرة تصنيف ممكنة. والطبقة المرجعية (1,070 بئرًا، 737 بمنسوب) للعرض فقط: كلها آبار أنتجت ماءً، ولا بئر جاف واحد فيها ولا عمق حفر، فلا تُستخدم للمعايرة والثقة تبقى «منخفضة»."
+  },
+  "layers": [
+    {
+      "key": "potential",
+      "resolution_m": "170 م",
+      "normalised": null,
+      "empty_cells_filled": 0
+    },
+    {
+      "key": "slope",
+      "resolution_m": "30 م مصدر، 170 م خلية",
+      "normalised": {
+        "min": 0.0,
+        "max": 57.0461
+      },
+      "empty_cells_filled": 2384
+    },
+    {
+      "key": "relief",
+      "resolution_m": "30 م مصدر، 170 م خلية",
+      "normalised": {
+        "min": 2.0,
+        "max": 658.0
+      },
+      "empty_cells_filled": 0
+    },
+    {
+      "key": "ndvi",
+      "resolution_m": "10 م مصدر، 170 م خلية",
+      "normalised": {
+        "min": 0.0154,
+        "max": 0.7086
+      },
+      "empty_cells_filled": 2384
+    },
+    {
+      "key": "vv-db",
+      "resolution_m": "10 م مصدر، 170 م خلية",
+      "normalised": {
+        "min": -20.0169,
+        "max": 3.067
+      },
+      "empty_cells_filled": 2384
+    },
+    {
+      "key": "rain",
+      "resolution_m": "5566 م (0.05°)",
+      "normalised": {
+        "min": 213.8509,
+        "max": 392.0702
+      },
+      "empty_cells_filled": 2384
+    },
+    {
+      "key": "geology",
+      "resolution_m": "1:3,750,000 (كيلومترات لكل مضلع)",
+      "normalised": null,
+      "empty_cells_filled": 0
+    },
+    {
+      "key": "structure",
+      "resolution_m": "خطوط من DEM 120 م (طول وسيط ~3 كم)",
+      "normalised": null,
+      "empty_cells_filled": 0
+    },
+    {
+      "key": "subsidence",
+      "resolution_m": "640 م مصدر، 167 م خلية",
+      "normalised": null,
+      "empty_cells_filled": 0
+    },
+    {
+      "key": "terrain-hazard",
+      "resolution_m": "30 م مصدر، 170 م خلية",
+      "normalised": null,
+      "empty_cells_filled": 0
+    }
+  ]
+}

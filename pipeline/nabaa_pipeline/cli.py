@@ -23,6 +23,7 @@ from .derive import (
 )
 from .geology import GLIM_LEVEL1, load_geojson, rasterize
 from .hgt import read_hgt
+from .manifest import write_manifest
 from .package import (
     PERMIT_NOTICE,
     build_package,
@@ -204,6 +205,13 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
     checksum = write_package(package, path)
     # نسخة التطبيق: التطبيق يقرأ من public/packages، فبلا هذه النسخة يبقى على
     # حزمة قديمة بينما الخط يظن أنه بنى جديدة. النسخ جزء من البناء لا خطوة يدوية.
+    # المانيفست ناتج بناء لا ملف يُحرَّر: يُولَّد من الحزمة في كل بناء.
+    manifest = write_manifest(path)
+    stats["manifest"] = {
+        "path": manifest.get("region_id"),
+        "checksum": manifest["checksum"],
+        "bytes": manifest["bytes"],
+    }
     if public_dir and os.path.isdir(public_dir):
         import shutil
 
@@ -297,6 +305,11 @@ def main(argv: list[str] | None = None) -> int:
     build_cmd.add_argument("--geology", default=None)
     build_cmd.add_argument("--wells", default=None)
 
+    manifest_cmd = sub.add_parser("manifest", help="يولّد مانيفست الحزمة من الحزمة نفسها")
+    manifest_cmd.add_argument("--package", required=True, help="مسار ملف الحزمة")
+    manifest_cmd.add_argument("--out", default=None, help="افتراضيًا بجانب الحزمة")
+    manifest_cmd.add_argument("--context", default=None, help="ملف السياق المنهجي")
+
     publish_cmd = sub.add_parser("publish", help="يسجّل حزمة مبنية في سجل PostGIS")
     publish_cmd.add_argument("--package", default=None, help="مسار ملف الحزمة نفسه")
     publish_cmd.add_argument("--out", default="data/packages")
@@ -313,6 +326,13 @@ def main(argv: list[str] | None = None) -> int:
         path = fetch_tile(args.tile, args.out)
         print(json.dumps({"tile": args.tile, "path": path,
                           "bytes": os.path.getsize(path)}, ensure_ascii=False))
+        return 0
+
+    if args.command == "manifest":
+        if not os.path.exists(args.package):
+            raise SystemExit(f"ملف الحزمة غير موجود: {args.package}")
+        manifest = write_manifest(args.package, args.out, args.context)
+        print(json.dumps(manifest, ensure_ascii=False, indent=2))
         return 0
 
     if args.command == "publish":

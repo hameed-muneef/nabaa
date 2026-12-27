@@ -113,6 +113,20 @@ def grid_consistency_errors(payload: dict[str, Any]) -> list[str]:
             f"{cells(dy):.3f} خلية). أما يُقصّ الحد إلى الصفوف الباقية، أو يُضاف الصف الناقص."
         )
 
+    # حواف معلنة داخل الشبكة نفسها (grid.cellEdges) كانت تحمل الرقم القديم بعد
+    # تصحيح bbox: رقم ثانٍ لنفس الحافة، يُقرأ بدل الأول. يُفحص هنا أيضًا.
+    edges = grid.get("cellEdges")
+    if isinstance(edges, dict):
+        for side in ("west", "south", "east", "north"):
+            value = edges.get(side)
+            if value is None:
+                continue
+            if abs(float(value) - float(bbox.get(side, 0))) > GRID_TOLERANCE_DEG:
+                errors.append(
+                    f"grid.cellEdges.{side} يخالف حدود الحزمة: {value} مقابل {bbox.get(side)}. "
+                    "حافتان لنفس الحد في حزمة واحدة."
+                )
+
     coverage = payload.get("coverage")
     if coverage is not None:
         for axis, count in (("العرض", width), ("الارتفاع", height)):

@@ -48,3 +48,30 @@ def test_shipped_package_edges_come_from_its_grid(path: str) -> None:
     cell = grid["cellSizeDeg"]
     assert abs(grid["width"] * cell - (bbox["east"] - bbox["west"])) <= 1e-6
     assert abs(grid["height"] * cell - (bbox["north"] - bbox["south"])) <= 1e-6
+
+
+# ---------------------------------------------------------------------------
+# المانيفست وصف للحزمة، لا نسخة ثانية منها.
+# ---------------------------------------------------------------------------
+from nabaa_pipeline.manifest import manifest_path_for, mismatches  # noqa: E402
+
+DATA_PACKAGES = sorted(glob.glob(os.path.join(ROOT, "data", "packages", "*.nabaa.json")))
+
+
+@pytest.mark.parametrize(
+    "path", DATA_PACKAGES, ids=[os.path.basename(item) for item in DATA_PACKAGES]
+)
+def test_manifest_agrees_with_its_package(path: str) -> None:
+    """ما يُشحن في data/packages: المانيفست والحزمة يجب أن يقولا الشيء نفسه.
+
+    الشبكة والبُعد والتجزئة وحدود الحزمة الأربعة، لأنها ما يقرأه العميل من
+    /api/v1/packs/latest. مانيفست يخالفها يعني عميلًا يُخدع بحزمة سليمة.
+    """
+    manifest_path = manifest_path_for(path)
+    if not os.path.exists(manifest_path):
+        pytest.skip(f"لا مانيفست لـ{os.path.basename(path)}")
+    problems = mismatches(path, manifest_path)
+    assert problems == [], (
+        f"{os.path.basename(manifest_path)} لا يطابق {os.path.basename(path)}:\n- "
+        + "\n- ".join(problems)
+    )

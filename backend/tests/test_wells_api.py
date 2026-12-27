@@ -107,7 +107,10 @@ def test_latest_pack_returns_the_manifest_and_is_honest_about_wells(client):
     assert response.status_code == 200
     body = response.json()
     assert body["region_id"] == AMRAN
-    assert body["calibration_status"] == "insufficient_wells"
+    # «غير معايَر» لا «آبار غير كافية»: سجل الأساس صفر بئر، والقاعدة في registry
+    # أن count=0 يعني uncalibrated. المانيفست القديم كان يقول insufficient_wells
+    # بخط اليد، والمانيفست الآن مولَّد من الحزمة بنفس قاعدة الكود.
+    assert body["calibration_status"] == "uncalibrated"
     assert body["confidence_cap"] == "low"
     assert body["wells"]["total"] == 0
     assert body["cv_metrics"] is None
