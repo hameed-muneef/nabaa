@@ -77,6 +77,17 @@ export default defineConfig({
             },
           },
           {
+            // ملف الملوحة الوطني: ليس في التثبيت المسبق (941 كيلوبايت لا تُدفع لمن
+            // لا يسأل)، ويُحفظ بعد أول قراءة فيعمل بلا شبكة بعدها.
+            urlPattern: /\/data\/national-water-quality\.nwq\.json$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'nabaa-water-quality',
+              expiration: { maxEntries: 1, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
             // آبار المراجعة: الشبكة أولًا، وآخر ما وصل يُخدَم عند انقطاعها.
             urlPattern: /\/api\/v1\//,
             handler: 'NetworkFirst',

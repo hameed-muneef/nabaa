@@ -1,0 +1,194 @@
+"""ملف ملوحة المياه الوطني: قراءات التوصيل الكهربائي من شبكة NWRMIS.
+
+ثلاثة قرارات تحكم هذا الملف، وكلها معلنة في رأسه:
+- القراءات تُشحن صفًّا بصف لا ملخّصًا لبئر: الوسيط داخل دائرة يُحسب من كل قراءة،
+  ووسيط وسائط الآبار إحصاء آخر يختلف بالضبط حيث تتكرر الزيارات بغير تساوٍ.
+- السنة تُقرأ من آخر أربعة محارف في DATE (الصيغة يوم/شهر/سنة، واليوم بلا صفر
+  بادئ). تاريخ غير مفهوم يُسقط السنة ولا يُخمَّن.
+- التوصيل يُخزَّن uint16. قيمة تتجاوز 65,535 تُبطل البناء بدل أن تُلتفّ.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import struct
+import urllib.parse
+import urllib.request
+from typing import Any
+
+LAYER = (
+    "https://services2.ec2.arcgis.com/gmEC1e2ecZnyynki/arcgis/rest/services/"
+    "YEM_NWRMIS_WQ/FeatureServer/0/query"
+).replace("ec2.arcgis", "arcgis")
+
+PAGE = 1000
+EC_MAX_UINT16 = 65_535
+YEAR_OFFSET = 1900
+YEAR_MAX = 2155
+
+
+def fetch_rows(limit: int | None = None) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    while True:
+        params = {
+            "where": "1=1",
+            "outFields": "NR,DATE,LATITUDE,LONGITUDE,Electrical_Conductivity__uS_cm_",
+            "returnGeometry": "false",
+            "resultOffset": len(rows),
+            "resultRecordCount": PAGE,
+            "orderByFields": "ObjectId",
+            "f": "json",
+        }
+        with urllib.request.urlopen(LAYER + "?" + urllib.parse.urlencode(params), timeout=60) as response:
+            payload = json.load(response)
+        features = payload.get("features", [])
+        if not features:
+            break
+        rows.extend(feature["attributes"] for feature in features)
+        if len(features) < PAGE:
+            break
+        if limit and len(rows) >= limit:
+            break
+    return rows
+
+
+def parse_date(text: Any) -> tuple[int | None, int | None]:
+    """سنة وشهر من نص يوم/شهر/سنة.
+
+    السنة من آخر أربعة محارف، والشهر من المقطع الأول بعد اليوم. أي نص لا يطابق
+    هذا الشكل يُعيد (None, None): السنة المفقودة تُعلن، لا تُخمَّن من تاريخ مشابه.
+    """
+    if not isinstance(text, str):
+        return None, None
+    value = text.strip()
+    parts = value.split("/")
+    if len(parts) != 3:
+        return None, None
+    day, month, year = parts[0].strip(), parts[1].strip(), parts[2].strip()
+    if len(year) != 4 or not year.isdigit():
+        return None, None
+    if not day.isdigit() or not month.isdigit():
+        return None, None
+    year_value = int(year)
+    month_value = int(month)
+    if not (YEAR_OFFSET <= year_value <= YEAR_MAX) or not (1 <= month_value <= 12):
+        return None, None
+    return year_value, month_value
+
+
+def _number(value: Any) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """يجمع القراءات في بئر واحد لكل NR، ويحفظ كل قراءة بسنتها."""
+    wells: dict[str, dict[str, Any]] = {}
+    readings: list[tuple[int, int, int]] = []  # (well index, ec, year)
+    dropped_no_year = 0
+    dropped_no_ec = 0
+    for row in rows:
+        ec = _number(row.get("Electrical_Conductivity__uS_cm_"))
+        lat = _number(row.get("LATITUDE"))
+        lon = _number(row.get("LONGITUDE"))
+        if ec is None:
+            dropped_no_ec += 1
+            continue
+        if lat is None or lon is None:
+            dropped_no_ec += 1
+            continue
+        year, _month = parse_date(row.get("DATE"))
+        if year is None:
+            dropped_no_year += 1
+            continue
+        if ec < 0 or ec > EC_MAX_UINT16:
+            raise SystemExit(
+                f"قيمة توصيل خارج uint16: {ec} عند {row.get('NR')}. "
+                "الالتفاف الصامت أسوأ من بناء فاشل."
+            )
+        key = str(row.get("NR") or "").strip()
+        if not key:
+            continue
+        well = wells.get(key)
+        if well is None:
+            well = {"index": len(wells), "lat": lat, "lon": lon, "readings": []}
+            wells[key] = well
+        well["readings"].append((int(round(ec)), year))
+        readings.append((well["index"], int(round(ec)), year))
+
+    ordered = sorted(wells.values(), key=lambda item: item["index"])
+    years = sorted(year for _, _, year in readings)
+    median_year = years[len(years) // 2] if years else None
+    return {
+        "wells": ordered,
+        "readings": readings,
+        "droppedNoYear": dropped_no_year,
+        "droppedNoEc": dropped_no_ec,
+        "medianYear": median_year,
+    }
+
+
+def encode(aggregate_result: dict[str, Any]) -> dict[str, Any]:
+    wells = aggregate_result["wells"]
+    readings = aggregate_result["readings"]
+    if len(wells) > 65_535:
+        raise SystemExit("عدد الآبار يتجاوز uint16 لمؤشّر البئر في القراءات.")
+
+    lon_bytes = b"".join(struct.pack("<i", int(round(well["lon"] * 100_000))) for well in wells)
+    lat_bytes = b"".join(struct.pack("<i", int(round(well["lat"] * 100_000))) for well in wells)
+    longest = max((len(well["readings"]) for well in wells), default=0)
+    if longest > 65_535:
+        raise SystemExit(f"بئر واحد بـ{longest} قراءة يتجاوز uint16 في العدّاد.")
+    # القراءات مرتّبة بمؤشّر البئر: قراءات البئر تصير شريحة متصلة، والبحث لا
+    # يمرّ على الملف كله في كل استعلام.
+    ordered_readings = sorted(readings, key=lambda item: item[0])
+    count_bytes = b"".join(struct.pack("<H", len(well["readings"])) for well in wells)
+    reading_bytes = b"".join(
+        struct.pack("<HHB", index, ec, year - YEAR_OFFSET) for index, ec, year in ordered_readings
+    )
+    years = sorted(year for _, _, year in readings)
+    recent_years = [year for year in years if year >= 2010]
+    return {
+        "schemaVersion": 1,
+        "source": "NWRMIS water-quality layer (YEM_NWRMIS_WQ), public ArcGIS feature service",
+        "unit": "microsiemens per centimetre",
+        "choice": (
+            "القراءات مشحونة صفًّا بصف: الوسيط داخل الدائرة وسيط كل القراءات "
+            "(pooled) لا وسيط وسائط الآبار. السنة المحسوبة هي وسيط سنوات القراءات "
+            "نفسها التي حُسب منها الوسيط."
+        ),
+        "limits": {
+            "medianReadingYear": aggregate_result["medianYear"],
+            "recentYearThreshold": 2010,
+            "recentWellCount": len({index for index, _, year in readings if year >= 2010}),
+            "readingCount": len(readings),
+            "wellCount": len(wells),
+            "recentReadingShare": round(len(recent_years) / len(years), 4) if years else None,
+            "coverageNote": (
+                "الشبكة غربية ووسطى لا وطنية: الحديدة وحدها تحمل 44% من المواقع، "
+                "ولا مواقع في حجة وشبوة والمهرة وسقطرى."
+            ),
+        },
+        "dropped": {
+            "noEc": aggregate_result["droppedNoEc"],
+            "noYear": aggregate_result["droppedNoYear"],
+        },
+        "arrays": {
+            "lonE5": base64.b64encode(lon_bytes).decode("ascii"),
+            "latE5": base64.b64encode(lat_bytes).decode("ascii"),
+            "readingCount": base64.b64encode(count_bytes).decode("ascii"),
+            "readings": base64.b64encode(reading_bytes).decode("ascii"),
+        },
+        "readingFields": ["wellIndex", "ec", "yearOffset1900"],
+    }
+
+
+def build(path: str, rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    rows = rows if rows is not None else fetch_rows()
+    payload = encode(aggregate(rows))
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, ensure_ascii=False, separators=(",", ":"))
+    return payload
