@@ -183,8 +183,8 @@
       "system": "volcanic-highlands",
       "packageVersion": "2026-12-27-refit-logistic",
       "file": "sanaa-basin-01.nabaa.json",
-      "bytes": 4577392,
-      "checksum": "203e620dc6cc1ea688bf5e524c53f29f48696983331c12fd7203b2cd01174305",
+      "bytes": 4565046,
+      "checksum": "b36f12f9826a6c5b133b60af46d626ac0ac550c5145658a7c018990bd57a22ca",
       "builtAt": "2026-12-27T00:00:00Z",
       "sample": false,
       "bbox": {

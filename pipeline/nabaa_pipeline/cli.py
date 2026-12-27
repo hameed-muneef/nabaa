@@ -32,7 +32,14 @@ from .score import (
     read_sidecar,
     resample_to_grid,
 )
-from .wells import RESOLVED_STATUSES, build_block, read_depth_classes, read_register, select
+from .wells import (
+    RESOLVED_STATUSES,
+    build_block,
+    read_depth_by_id,
+    read_depth_classes,
+    read_register,
+    select,
+)
 from .package import (
     PERMIT_NOTICE,
     build_package,
@@ -108,6 +115,7 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
           wells_source: str = "",
           wells_source_date: str = "",
           wells_depth_csv: str | None = None,
+          wells_depth_by_id: str | None = None,
           score_csv: str | None = None,
           score_raster: str | None = None,
           score_instrument: str = "",
@@ -275,7 +283,10 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
             )
         rows = read_register(wells_csv)
         depth_by_coord = read_depth_classes(wells_depth_csv) if wells_depth_csv else None
-        points, selection = select(rows, bbox, depth_by_coord=depth_by_coord)
+        depth_by_id = read_depth_by_id(wells_depth_by_id) if wells_depth_by_id else None
+        points, selection = select(
+            rows, bbox, depth_by_coord=depth_by_coord, depth_by_id=depth_by_id
+        )
         wells_block = build_block(
             points,
             source=wells_source,
@@ -285,7 +296,9 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
             resolved_statuses=RESOLVED_STATUSES,
             selection=selection,
             depth_source=(
-                "تبويب العمق من سجل قديم، مربوط بالإحداثيات إلى أربع منازل"
+                "wec_map: فئة العمق كما سجّلتها خريطة WEC 2004، من عمود v1.2.0 نفسه"
+                if wells_depth_by_id
+                else "سجل قديم مربوط بالإحداثيات إلى أربع منازل"
                 if wells_depth_csv
                 else "لا تبويب عمق متاح لهذه المنطقة"
             ),
@@ -669,6 +682,8 @@ def main(argv: list[str] | None = None) -> int:
     build_cmd.add_argument("--wells-source-date", default="", help="تاريخ إصدار السجل YYYY-MM-DD")
     build_cmd.add_argument("--wells-depth-csv", default=None,
                            help="سجل قديم يحمل تبويب العمق، يُربط بالإحداثيات")
+    build_cmd.add_argument("--wells-depth-by-id", default=None,
+                           help="عمود depth_class من v1.2.0، يُربط بالمعرّف")
     build_cmd.add_argument("--score-csv", default=None, help="تسليم CSV لسطح الدرجة (رأس يحمل الشبكة والوحدة)")
     build_cmd.add_argument("--score-raster", default=None, help="GeoTIFF سطح الدرجة (يُحوّل إلى CSV أولًا)")
     build_cmd.add_argument("--score-instrument", default="", help="refit_logistic أو hand_weighted_index؛ بلا افتراضي")
@@ -737,6 +752,7 @@ def main(argv: list[str] | None = None) -> int:
                   getattr(args, "wells_source", ""),
                   getattr(args, "wells_source_date", ""),
                   getattr(args, "wells_depth_csv", None),
+                  getattr(args, "wells_depth_by_id", None),
                   getattr(args, "score_csv", None),
                   getattr(args, "score_raster", None),
                   getattr(args, "score_instrument", ""),

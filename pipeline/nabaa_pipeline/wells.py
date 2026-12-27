@@ -67,6 +67,24 @@ def read_register(path: str) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
+def read_depth_by_id(path: str) -> dict[str, str]:
+    """تبويب العمق من عمود v1.2.0 الأصلي، مفتاحه المعرّف نفسه.
+
+    المعرّفات في ملف العمق هي معرّفات السجل حرفًا بحرف (14,100 معرّفًا، كلها
+    فريدة، وتقاطع تام)، فالربط صفًّا بصف بلا إحداثيات ولا غموض. الخلية الفارغة
+    تعني «لا فئة» لا «لم يُطابق».
+    """
+    out: dict[str, str] = {}
+    with open(path, encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            identifier = (row.get("id") or "").strip()
+            code = (row.get("depth_class") or "").strip()
+            if not identifier:
+                continue
+            out[identifier] = DEPTH_SOURCE_BINS.get(code, "") if code else ""
+    return out
+
+
 def read_depth_classes(path: str) -> dict[tuple[float, float], str]:
     """تبويب العمق من السجل القديم، مفتاحه الإحداثيات لا المعرّف.
 
@@ -92,6 +110,7 @@ def select(
     bbox: dict[str, float],
     *,
     depth_by_coord: dict[tuple[float, float], str] | None = None,
+    depth_by_id: dict[str, str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """يختار من السجل ما يدخل الكتلة، ويعيد معه ما استُبعد ولماذا.
 
@@ -118,7 +137,11 @@ def select(
         status = _normalise_status(row.get("status"))
         source = (row.get("status_source") or "").strip() or "unspecified"
         depth = ""
-        if depth_by_coord:
+        if depth_by_id is not None:
+            depth = depth_by_id.get(str(row["id"]).strip(), "")
+            if depth:
+                stats["withDepth"] += 1
+        elif depth_by_coord:
             depth = depth_by_coord.get((round(lat, 4), round(lon, 4)), "")
             if depth:
                 stats["withDepth"] += 1
