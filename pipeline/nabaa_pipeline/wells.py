@@ -1,4 +1,4 @@
-"""كتلة الآبار ذات النتيجة، وسطح الدرجة الذي ينتجه النموذج.
+"""كتلة الآبار ذات النتيجة: الحالة والنوع وعمق الحفر.
 
 سبب وجود الملف: حزمة عمران حملت طبقة مرجعية بلا نتيجة، فلا تصلح لمعايرة ولا لحكم
 محلي. الكتلة هنا تحمل النتيجة نفسها: نوع البئر وحالته ومصدر الحالة.
@@ -6,8 +6,10 @@
 القواعد التي تُفرض هنا، ويفرضها الحارس في package.py مرة ثانية:
 - البئر الذي يخرج عن حدود الحزمة لا يُكتب فيها.
 - ما يُعدّ «محلولًا» يُعلن في الكتلة (`resolvedStatuses`)، ولا يُترك للقارئ يخمّنه.
-- البئر بلا نوع معروف لا يدخل الحزمة: نوع فارغ يعني سجلًا لا يُعرف ما هو.
-- عدّ الأساس (wellBaseline.count) يجب أن يساوي عدد النقاط المحلولة في الكتلة.
+- كل الحالات الخمس تُحفظ: المهجور والمتقطع والفراغ تُعدّ ولا تدخل المعدل.
+- كل الأنواع تُحفظ: المحفور للنتيجة، والمنسوب للحفر (bore) لحكاية العمق.
+- النقطة تُكتب مصفوفة أرقام بترتيب معلن (`pointFields`) مع جداول رموز، لا كائنًا
+  بأسماء مكرّرة: 14,100 نقطة بصيغة الكائنات تعني مئات الكيلوبايت من أسماء الحقول.
 """
 
 from __future__ import annotations
@@ -18,8 +20,21 @@ from typing import Any, Iterable
 RESOLVED_STATUSES = ("dry", "operating")
 ALL_STATUSES = ("dry", "operating", "abandoned", "intermittent", "blank")
 WELL_TYPES = ("dug", "bore", "dug_bore", "monitoring", "other")
+DEPTH_BINS = ("lt100", "100-200", "200-400", "gt400")
 
-BLOCK_FIELDS = ("id", "lat", "lon", "wellType", "status", "statusSource")
+# تبويب العمق في السجل القديم مختلط: بعض حدوده متداخلة ('>60' يمتد إلى ما لا
+# نهاية، ويتقاطع مع '100-200' و'200-400'). ما لا يقع في تبويب واحد لا يُخمَّن:
+# يُعدّ في depthUnbinned ويُعلن.
+DEPTH_SOURCE_BINS = {
+    "<30": "lt100",
+    "30-60": "lt100",
+    "<100": "lt100",
+    "100-200": "100-200",
+    "200-400": "200-400",
+    ">400": "gt400",
+}
+
+POINT_FIELDS = ("lat", "lon", "wellType", "status", "depthClass", "statusSource")
 
 
 def _number(value: Any) -> float | None:
@@ -35,27 +50,57 @@ def _flagged(value: Any) -> bool:
     return str(value).strip() in ("1", "1.0", "true", "True")
 
 
+def _normalise_type(raw: Any) -> str | None:
+    value = (raw or "").strip()
+    if value in WELL_TYPES:
+        return value
+    return None
+
+
+def _normalise_status(raw: Any) -> str:
+    value = (raw or "").strip()
+    return value if value in ALL_STATUSES else "blank"
+
+
 def read_register(path: str) -> list[dict[str, str]]:
     with open(path, encoding="utf-8") as handle:
         return list(csv.DictReader(handle))
+
+
+def read_depth_classes(path: str) -> dict[tuple[float, float], str]:
+    """تبويب العمق من السجل القديم، مفتاحه الإحداثيات لا المعرّف.
+
+    المعرّفات في السجلين لا تتقاطع إطلاقًا (صفر من 14,100)، فالربط بالمعرّف
+    مستحيل. الربط بالإحداثيات إلى أربع منازل (نحو 11 مترًا) يطابق 9,713 سجلًا،
+    وهو ربط يُعلن في مصدر الحقل ولا يُخفى.
+    """
+    out: dict[tuple[float, float], str] = {}
+    with open(path, encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            lat, lon = _number(row.get("lat")), _number(row.get("lon"))
+            code = (row.get("depth_class") or "").strip()
+            if lat is None or lon is None or not code:
+                continue
+            key = (round(lat, 4), round(lon, 4))
+            # تعارض تبويبين على النقطة نفسها يعني أن الربط ليس يقينًا: تُترك مجهولة.
+            out[key] = DEPTH_SOURCE_BINS.get(code, "") if key not in out else ""
+    return out
 
 
 def select(
     rows: Iterable[dict[str, Any]],
     bbox: dict[str, float],
     *,
-    resolved_statuses: tuple[str, ...] = RESOLVED_STATUSES,
-    types: tuple[str, ...] = ("dug",),
+    depth_by_coord: dict[tuple[float, float], str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """يختار من السجل ما يدخل الكتلة، ويعيد معه ما استُبعد ولماذا.
 
-    الاختيار بـcounts_in_rate لا بإعادة تفسير الحالة: العلم في الملف هو ما يجعل
-    المقام قابلًا لإعادة البناء بلا تخمين. والحالة تُفحص مرة أخرى هنا، فإن جاء
-    العلم على حالة غير محلولة يُرفض السجل بدل أن يُقبل بصمت.
+    كل بئر داخل الحدود بنوع معروف يدخل الكتلة، أيًّا كانت حالته: المهجور
+    والمتقطع والفراغ تُعدّ ولا تدخل المعدل. الحالة تُقبل كما هي، والنص الفارغ
+    يصير `blank` لا يُحذف.
     """
     picked: list[dict[str, Any]] = []
-    stats = {"rows": 0, "outside": 0, "unflagged": 0, "badType": 0,
-             "unresolvedStatus": 0, "noCoords": 0, "otherType": 0}
+    stats = {"rows": 0, "outside": 0, "badType": 0, "noCoords": 0, "withDepth": 0}
     for row in rows:
         stats["rows"] += 1
         lat = _number(row.get("lat"))
@@ -66,39 +111,66 @@ def select(
         if not (bbox["west"] <= lon <= bbox["east"] and bbox["south"] <= lat <= bbox["north"]):
             stats["outside"] += 1
             continue
-        if not _flagged(row.get("counts_in_rate")):
-            stats["unflagged"] += 1
-            continue
-        well_type = (row.get("well_type") or "").strip()
-        if well_type not in WELL_TYPES:
+        well_type = _normalise_type(row.get("well_type"))
+        if well_type is None:
             stats["badType"] += 1
             continue
-        if types and well_type not in types:
-            # البطاقة تعدّ المحفور وحده: بئر إنتاج محفور. غير المحفور لا يدخل
-            # البسط ولا المقام، فلا يُشحن في الكتلة ويُحسب على غيره.
-            stats["otherType"] = stats.get("otherType", 0) + 1
-            continue
-        status = (row.get("status") or "").strip()
-        if status not in resolved_statuses:
-            stats["unresolvedStatus"] += 1
-            continue
-        source = (row.get("status_source") or "").strip()
-        if not source:
-            # حالة بلا مصدر ليست حالة موثّقة.
-            stats["unresolvedStatus"] += 1
-            continue
+        status = _normalise_status(row.get("status"))
+        source = (row.get("status_source") or "").strip() or "unspecified"
+        depth = ""
+        if depth_by_coord:
+            depth = depth_by_coord.get((round(lat, 4), round(lon, 4)), "")
+            if depth:
+                stats["withDepth"] += 1
         picked.append(
             {
                 "id": str(row["id"]).strip(),
-                "lat": round(lat, 6),
-                "lon": round(lon, 6),
+                "lat": round(lat, 5),
+                "lon": round(lon, 5),
                 "wellType": well_type,
                 "status": status,
                 "statusSource": source,
+                "depthClass": depth,
+                # قرار المعدل يُقرأ من علم السجل، لا من إعادة تفسير الحالة.
+                "countsInRate": _flagged(row.get("counts_in_rate")),
             }
         )
     picked.sort(key=lambda item: item["id"])
+    # صفوف المصدر المتطابقة في كل ما نحمله تُعدّ وتُعلن، لا تُحذف.
+    signatures = [
+        (point["lat"], point["lon"], point["wellType"], point["status"],
+         point["depthClass"], point["statusSource"])
+        for point in picked
+    ]
+    stats["duplicateRecords"] = len(signatures) - len(set(signatures))
     return picked, stats
+
+
+def _encode_points(points: list[dict[str, Any]]) -> tuple[list[list[Any]], dict[str, Any]]:
+    sources = sorted({point["statusSource"] for point in points})
+    source_index = {name: index for index, name in enumerate(sources)}
+    type_index = {name: index for index, name in enumerate(WELL_TYPES)}
+    status_index = {name: index for index, name in enumerate(ALL_STATUSES)}
+    depth_index = {name: index for index, name in enumerate(DEPTH_BINS)}
+    encoded = [
+        [
+            point["lat"],
+            point["lon"],
+            type_index[point["wellType"]],
+            status_index[point["status"]],
+            depth_index.get(point["depthClass"], -1),
+            source_index[point["statusSource"]],
+        ]
+        for point in points
+    ]
+    tables = {
+        "pointFields": list(POINT_FIELDS),
+        "wellTypes": list(WELL_TYPES),
+        "statuses": list(ALL_STATUSES),
+        "depthClasses": list(DEPTH_BINS),
+        "statusSources": sources,
+    }
+    return encoded, tables
 
 
 def build_block(
@@ -110,30 +182,72 @@ def build_block(
     rows_in_source_file: int,
     resolved_statuses: tuple[str, ...] = RESOLVED_STATUSES,
     selection: dict[str, int] | None = None,
+    depth_source: str = "",
 ) -> dict[str, Any]:
-    status_counts: dict[str, int] = {}
+    encoded, tables = _encode_points(points)
+
     type_counts: dict[str, int] = {}
-    for point in points:
-        status_counts[point["status"]] = status_counts.get(point["status"], 0) + 1
-        type_counts[point["wellType"]] = type_counts.get(point["wellType"], 0) + 1
-    resolved = sum(status_counts.get(status, 0) for status in resolved_statuses)
+    by_type: dict[str, dict[str, Any]] = {}
+    for well_type in WELL_TYPES:
+        subset = [point for point in points if point["wellType"] == well_type]
+        if not subset:
+            continue
+        status_counts = {status: 0 for status in ALL_STATUSES}
+        for point in subset:
+            status_counts[point["status"]] += 1
+        depth_bins = {name: 0 for name in DEPTH_BINS}
+        unbinned = 0
+        for point in subset:
+            if point["depthClass"] in depth_bins:
+                depth_bins[point["depthClass"]] += 1
+            else:
+                unbinned += 1
+        by_type[well_type] = {
+            "count": len(subset),
+            "statusCounts": status_counts,
+            "depthBins": depth_bins,
+            "depthUnbinned": unbinned,
+        }
+        type_counts[well_type] = len(subset)
+
+    dug = by_type.get("dug", {"statusCounts": {status: 0 for status in ALL_STATUSES}})
+    # المعدل يعدّ المحفور وحده: بئر الإنتاج المحفور. غيره يُعدّ في byType ولا
+    # يدخل البسط ولا المقام.
+    resolved = sum(
+        point["wellType"] == "dug"
+        and point["countsInRate"]
+        and point["status"] in resolved_statuses
+        for point in points
+    )
     return {
         "count": len(points),
         "resolvedCount": resolved,
         "resolvedStatuses": list(resolved_statuses),
         "wellTypes": sorted(type_counts),
-        "statusCounts": status_counts,
         "typeCounts": type_counts,
+        "statusCounts": dict(dug["statusCounts"]),
+        "byType": by_type,
+        "depthBins": list(DEPTH_BINS),
+        "pointFields": tables["pointFields"],
+        "codeTables": {
+            "wellTypes": tables["wellTypes"],
+            "statuses": tables["statuses"],
+            "depthClasses": tables["depthClasses"],
+            "statusSources": tables["statusSources"],
+        },
         "source": source,
         "sourceDate": source_date,
+        "depthSource": depth_source,
         "bbox": dict(bbox),
         "rowsInSourceFile": rows_in_source_file,
         "selection": selection or {},
         "gaps": (
             "الحالة مصدرها خريطة مسح لا زيارة ميدانية، وstatus_source في كل نقطة يقول من أين "
-            "جاءت. المهجور والمتقطع والفراغ ليست نتيجة عن الماء: لا تدخل البسط ولا المقام، "
-            "لأن السجل لا يقول لماذا هُجر البئر، فالبئر المعطّل والبئر الفاشل لا يُفرَّقان. "
-            "لا عمق ولا منسوب ولا ملوحة في هذه الكتلة؛ مصدرها لا يحملها."
+            "جاءت. المهجور والمتقطع والفراغ تُعدّ ولا تدخل البسط ولا المقام: السجل لا يقول "
+            "لماذا هُجر البئر، فالبئر المعطّل والبئر الفاشل لا يُفرَّقان. تبويب العمق من سجل "
+            "قديم رُبط بالإحداثيات إلى أربع منازل (نحو 11 مترًا)، وتبويباته الأصلية متداخلة "
+            "(>60 يمتد بلا حد)، فما لم يقع في تبويب واحد يُعدّ في depthUnbinned. "
+            "لا منسوب ولا ملوحة في هذه الكتلة؛ مصدرها لا يحملها."
         ),
-        "points": points,
+        "points": encoded,
     }

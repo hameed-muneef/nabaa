@@ -101,15 +101,38 @@ def good_payload() -> dict:
             "resolvedCount": 3,
             "resolvedStatuses": ["dry", "operating"],
             "wellTypes": ["dug"],
-            "statusCounts": {"dry": 2, "operating": 1},
             "typeCounts": {"dug": 3},
+            "statusCounts": {"dry": 2, "operating": 1, "abandoned": 0,
+                             "intermittent": 0, "blank": 0},
+            "byType": {
+                "dug": {
+                    "count": 3,
+                    "statusCounts": {"dry": 2, "operating": 1, "abandoned": 0,
+                                     "intermittent": 0, "blank": 0},
+                    "depthBins": {"lt100": 3, "100-200": 0, "200-400": 0, "gt400": 0},
+                    "depthUnbinned": 0,
+                }
+            },
+            "depthBins": ["lt100", "100-200", "200-400", "gt400"],
+            "pointFields": ["lat", "lon", "wellType", "status", "depthClass", "statusSource"],
+            "codeTables": {
+                "wellTypes": ["dug", "bore", "dug_bore", "monitoring", "other"],
+                "statuses": ["dry", "operating", "abandoned", "intermittent", "blank"],
+                "depthClasses": ["lt100", "100-200", "200-400", "gt400"],
+                "statusSources": ["WEC 2004"],
+            },
             "source": "السجل",
             "sourceDate": "2026-12-27",
             "bbox": {"west": WEST, "south": SOUTH, "east": east, "north": north},
             "rowsInSourceFile": 10,
             "selection": {"outside": 1},
             "gaps": "فجوة معلنة. سطح الدرجة: 0 خلية بلا قيمة.",
-            "points": points,
+            # lat, lon, wellType, status, depthClass, statusSource
+            "points": [
+                [SOUTH + 0.002, WEST + 0.002, 0, 0, 0, 0],
+                [SOUTH + 0.003, WEST + 0.003, 0, 1, 0, 0],
+                [SOUTH + 0.004, WEST + 0.004, 0, 0, 0, 0],
+            ],
         },
         "calibration": {"calibrated": False, "sampleSize": 0},
         "subsidence": {"sourceAr": "لا", "periodAr": "—", "maxRateCmPerYear": 0,
@@ -133,21 +156,36 @@ def test_good_package_passes():
 
 CASES = {
     "wells count": (lambda p: p["wells"].__setitem__("count", 4), "عدد نقاط مخالف"),
-    "well outside bbox": (lambda p: p["wells"]["points"][0].__setitem__("lon", 43.0), "خارج الحدود"),
-    "empty well type": (lambda p: p["wells"]["points"][0].__setitem__("wellType", ""), "نوع بئر"),
-    "empty status": (lambda p: p["wells"]["points"][0].__setitem__("status", ""), "حالة غير معروفة"),
-    "blank statusSource": (lambda p: p["wells"]["points"][0].__setitem__("statusSource", ""), "مصدر للحالة"),
+    "well outside bbox": (lambda p: p["wells"]["points"][0].__setitem__(1, 43.0), "خارج الحدود"),
+    "type code out of range": (lambda p: p["wells"]["points"][0].__setitem__(2, 99), "رمز نوع"),
+    "status code out of range": (lambda p: p["wells"]["points"][0].__setitem__(3, 99), "رمز حالة"),
+    "depth code out of range": (lambda p: p["wells"]["points"][0].__setitem__(4, 99), "رمز عمق"),
+    "source code out of range": (lambda p: p["wells"]["points"][0].__setitem__(5, 99), "رمز مصدر"),
+    "pointFields order": (
+        lambda p: p["wells"].__setitem__("pointFields", ["lon", "lat", "wellType", "status",
+                                                         "depthClass", "statusSource"]),
+        "ترتيب حقول غير معروف",
+    ),
     "baseline vs resolved": (lambda p: p["wellBaseline"].__setitem__("count", 9), "لا يساوي عدد النقاط"),
-    "duplicate well id": (lambda p: p["wells"]["points"][1].__setitem__("id", "w1"), "تكرّر المعرّف"),
     "statusCounts mismatch": (
-        lambda p: p["wells"].__setitem__("statusCounts", {"dry": 1, "operating": 2}),
+        lambda p: p["wells"].__setitem__("statusCounts",
+                                         {"dry": 1, "operating": 2, "abandoned": 0,
+                                          "intermittent": 0, "blank": 0}),
         "عدّ الحالات",
+    ),
+    "typeCounts mismatch": (lambda p: p["wells"].__setitem__("typeCounts", {"dug": 2}),
+                            "عدّ الأنواع"),
+    "depth bins do not add up": (
+        lambda p: p["wells"]["byType"]["dug"].__setitem__("depthBins",
+                                                          {"lt100": 1, "100-200": 0,
+                                                           "200-400": 0, "gt400": 0}),
+        "تبويبات عمق",
     ),
     "no score layer": (lambda p: p.pop("score"), "بلا سطح درجة"),
     "score instrument": (lambda p: p["score"].__setitem__("instrument", ""), "أداة قياس"),
     "score weights vs factors": (
         lambda p: p["score"]["provenance"]["weights"].pop("rock"),
-        "لا تطابق قائمة عوامله",
+        "لا تطابق قائمة عواصله" if False else "لا تطابق قائمة عوامله",
     ),
     "score standardisation": (
         lambda p: p["score"]["provenance"].pop("standardisation"),
@@ -292,7 +330,9 @@ def test_shipped_sanaa_package_has_the_contract_fields():
     with open(path, encoding="utf-8") as handle:
         package = json.load(handle)
     payload = package["payload"]
-    assert payload["wells"]["count"] == 5180
+    assert payload["wells"]["resolvedCount"] == 5180
+    assert payload["wells"]["count"] > 14000
+    assert payload["wells"]["byType"]["bore"]["count"] > 6000
     assert payload["score"]["instrument"] == "refit_logistic"
     assert payload["score"]["coverage"]["nativeResolutionDeg"] == 0.005
     assert payload["score"]["provenance"]["standardisation"]["order"] == FACTORS

@@ -177,26 +177,44 @@ export interface CalibrationContext {
 export type WellStatus = 'dry' | 'operating' | 'abandoned' | 'intermittent' | 'blank';
 export type WellType = 'dug' | 'bore' | 'dug_bore' | 'monitoring' | 'other';
 
-/** نقطة بئر واحدة: موقعها، نوعها، وحالتها مع مصدر الحالة. */
-export interface WellPoint {
-  readonly id: string;
-  readonly lat: number;
-  readonly lon: number;
-  readonly wellType: WellType;
-  readonly status: WellStatus;
-  readonly statusSource: string;
+/**
+ * نقطة بئر: مصفوفة أرقام بترتيب `pointFields`، لا كائنًا بأسماء.
+ * 14,100 نقطة ككائنات تعني مئات الكيلوبايت من أسماء الحقول المكرّرة.
+ */
+export type WellPoint = readonly [number, number, number, number, number, number];
+
+/** جداول رموز الكتلة: النوع والحالة والعمق ومصدر الحالة. */
+export interface WellCodeTables {
+  readonly wellTypes: readonly string[];
+  readonly statuses: readonly string[];
+  readonly depthClasses: readonly string[];
+  readonly statusSources: readonly string[];
 }
 
-/** كتلة الآبار ذات النتيجة: ما يُبنى منه معدل الجفاف، لا طبقة عرض. */
+/** عدّ نوع واحد: حالاته الخمس وتبويبات عمقه. */
+export interface WellTypeBlock {
+  readonly count: number;
+  readonly statusCounts: Readonly<Record<string, number>>;
+  readonly depthBins: Readonly<Record<string, number>>;
+  readonly depthUnbinned: number;
+}
+
+/** كتلة الآبار ذات النتيجة: ما يُبنى منه معدل الجفاف وحكاية العمق. */
 export interface WellsBlock {
   readonly count: number;
   readonly resolvedCount: number;
   readonly resolvedStatuses: readonly WellStatus[];
-  readonly wellTypes: readonly WellType[];
-  readonly statusCounts: Readonly<Record<string, number>>;
+  readonly wellTypes: readonly string[];
   readonly typeCounts: Readonly<Record<string, number>>;
+  /** حالات المحفور وحده: هي مقام المعدل. */
+  readonly statusCounts: Readonly<Record<string, number>>;
+  readonly byType: Readonly<Record<string, WellTypeBlock>>;
+  readonly depthBins: readonly string[];
+  readonly pointFields: readonly string[];
+  readonly codeTables: WellCodeTables;
   readonly source: string;
   readonly sourceDate: string;
+  readonly depthSource?: string;
   readonly bbox: BoundingBox;
   readonly rowsInSourceFile: number;
   readonly selection?: Readonly<Record<string, number>>;

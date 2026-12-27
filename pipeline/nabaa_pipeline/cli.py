@@ -32,7 +32,7 @@ from .score import (
     read_sidecar,
     resample_to_grid,
 )
-from .wells import RESOLVED_STATUSES, build_block, read_register, select
+from .wells import RESOLVED_STATUSES, build_block, read_depth_classes, read_register, select
 from .package import (
     PERMIT_NOTICE,
     build_package,
@@ -107,6 +107,7 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
           wells_csv: str | None = None,
           wells_source: str = "",
           wells_source_date: str = "",
+          wells_depth_csv: str | None = None,
           score_csv: str | None = None,
           score_raster: str | None = None,
           score_instrument: str = "",
@@ -273,9 +274,8 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
                 "نقطة بلا مصدر ليست نتيجة موثّقة."
             )
         rows = read_register(wells_csv)
-        points, selection = select(
-            rows, bbox, resolved_statuses=RESOLVED_STATUSES, types=("dug",)
-        )
+        depth_by_coord = read_depth_classes(wells_depth_csv) if wells_depth_csv else None
+        points, selection = select(rows, bbox, depth_by_coord=depth_by_coord)
         wells_block = build_block(
             points,
             source=wells_source,
@@ -284,6 +284,11 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
             rows_in_source_file=len(rows),
             resolved_statuses=RESOLVED_STATUSES,
             selection=selection,
+            depth_source=(
+                "تبويب العمق من سجل قديم، مربوط بالإحداثيات إلى أربع منازل"
+                if wells_depth_csv
+                else "لا تبويب عمق متاح لهذه المنطقة"
+            ),
         )
         if score_block is not None:
             coverage = score_block["coverage"]
@@ -294,10 +299,10 @@ def build(tile: str, dem_path: str, out_dir: str, region_id: str, name_ar: str,
             )
         well_count = wells_block["resolvedCount"]
         print(
-            f"الآبار: {wells_block['count']} نقطة محلولة من {len(rows)} سجلًا، "
+            f"الآبار: {wells_block['count']} نقطة من {len(rows)} سجلًا، "
             f"واستُبعد {selection.get('outside', 0)} خارج الحدود، "
-            f"{selection.get('unflagged', 0)} بلا علم المعدل، و"
-            f"{selection.get('otherType', 0)} من غير المحفور.",
+            f"{selection.get('badType', 0)} بنوع غير معروف، و"
+            f"{selection.get('withDepth', 0)} نقطة بتبويب عمق.",
             file=sys.stderr,
         )
 
@@ -662,6 +667,8 @@ def main(argv: list[str] | None = None) -> int:
     build_cmd.add_argument("--wells-csv", default=None, help="سجل الآبار (CSV) الذي تُبنى منه الكتلة")
     build_cmd.add_argument("--wells-source", default="", help="اسم مصدر السجل كما يُكتب في الحزمة")
     build_cmd.add_argument("--wells-source-date", default="", help="تاريخ إصدار السجل YYYY-MM-DD")
+    build_cmd.add_argument("--wells-depth-csv", default=None,
+                           help="سجل قديم يحمل تبويب العمق، يُربط بالإحداثيات")
     build_cmd.add_argument("--score-csv", default=None, help="تسليم CSV لسطح الدرجة (رأس يحمل الشبكة والوحدة)")
     build_cmd.add_argument("--score-raster", default=None, help="GeoTIFF سطح الدرجة (يُحوّل إلى CSV أولًا)")
     build_cmd.add_argument("--score-instrument", default="", help="refit_logistic أو hand_weighted_index؛ بلا افتراضي")
@@ -729,6 +736,7 @@ def main(argv: list[str] | None = None) -> int:
                   getattr(args, "wells_csv", None),
                   getattr(args, "wells_source", ""),
                   getattr(args, "wells_source_date", ""),
+                  getattr(args, "wells_depth_csv", None),
                   getattr(args, "score_csv", None),
                   getattr(args, "score_raster", None),
                   getattr(args, "score_instrument", ""),

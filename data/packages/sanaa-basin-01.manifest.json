@@ -5,8 +5,8 @@
   "schema_version": 1,
   "package_version": "2026-12-27-refit-logistic",
   "built_at": "2026-12-27T00:00:00Z",
-  "checksum": "8776f4115b4efc04decd8e4bd8917ebc0f6c04f75e37458af860f2d442578a28",
-  "bytes": 4771327,
+  "checksum": "038708614594336cc4f267162a5d443229bed190bb960c4ac0b979981e82b32d",
+  "bytes": 4566906,
   "bbox": {
     "west": 43.98,
     "south": 15.09,
@@ -34,14 +34,115 @@
     ],
     "status_counts": {
       "dry": 1358,
-      "operating": 3822
+      "operating": 3822,
+      "abandoned": 1096,
+      "intermittent": 637,
+      "blank": 674
     },
     "type_counts": {
-      "dug": 5180
+      "dug": 7587,
+      "bore": 6031,
+      "dug_bore": 364,
+      "monitoring": 93,
+      "other": 24
     },
     "source": "سجل الآبار nabaa_atlas v1.2.0 (قصّ حوض صنعاء)؛ الحالة من خريطة WEC لصنعاء 2004",
     "source_date": "2026-12-27",
-    "rows_in_source_file": 14100
+    "rows_in_source_file": 14100,
+    "by_type": {
+      "dug": {
+        "count": 7587,
+        "statusCounts": {
+          "dry": 1358,
+          "operating": 3822,
+          "abandoned": 1096,
+          "intermittent": 637,
+          "blank": 674
+        },
+        "depthBins": {
+          "lt100": 4971,
+          "100-200": 0,
+          "200-400": 3,
+          "gt400": 1
+        },
+        "depthUnbinned": 2612
+      },
+      "bore": {
+        "count": 6031,
+        "statusCounts": {
+          "dry": 156,
+          "operating": 3474,
+          "abandoned": 1176,
+          "intermittent": 8,
+          "blank": 1217
+        },
+        "depthBins": {
+          "lt100": 152,
+          "100-200": 1136,
+          "200-400": 1935,
+          "gt400": 130
+        },
+        "depthUnbinned": 2678
+      },
+      "dug_bore": {
+        "count": 364,
+        "statusCounts": {
+          "dry": 31,
+          "operating": 212,
+          "abandoned": 81,
+          "intermittent": 2,
+          "blank": 38
+        },
+        "depthBins": {
+          "lt100": 104,
+          "100-200": 110,
+          "200-400": 12,
+          "gt400": 0
+        },
+        "depthUnbinned": 138
+      },
+      "monitoring": {
+        "count": 93,
+        "statusCounts": {
+          "dry": 0,
+          "operating": 3,
+          "abandoned": 2,
+          "intermittent": 1,
+          "blank": 87
+        },
+        "depthBins": {
+          "lt100": 12,
+          "100-200": 4,
+          "200-400": 7,
+          "gt400": 0
+        },
+        "depthUnbinned": 70
+      },
+      "other": {
+        "count": 24,
+        "statusCounts": {
+          "dry": 0,
+          "operating": 0,
+          "abandoned": 0,
+          "intermittent": 0,
+          "blank": 24
+        },
+        "depthBins": {
+          "lt100": 0,
+          "100-200": 0,
+          "200-400": 0,
+          "gt400": 0
+        },
+        "depthUnbinned": 24
+      }
+    },
+    "depth_bins": [
+      "lt100",
+      "100-200",
+      "200-400",
+      "gt400"
+    ],
+    "depth_source": "تبويب العمق من سجل قديم، مربوط بالإحداثيات إلى أربع منازل"
   },
   "score": {
     "kind": "six-factor-refit",

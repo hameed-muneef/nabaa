@@ -172,7 +172,7 @@ def wells_errors(payload: dict[str, Any]) -> list[str]:
     الفشل هنا مقصود: كتلة تقول 5180 وتحمل 5179 نقطة ستُطبع كنسبة، والنسبة التي لا
     يعرف قارئها من أين جاءت أسوأ من غيابها.
     """
-    from .wells import ALL_STATUSES, WELL_TYPES
+    from .wells import ALL_STATUSES, DEPTH_BINS, POINT_FIELDS, WELL_TYPES
 
     errors: list[str] = []
     wells = payload.get("wells")
@@ -194,46 +194,93 @@ def wells_errors(payload: dict[str, Any]) -> list[str]:
         if not isinstance(wells.get(key), str) or not wells.get(key).strip():
             errors.append(f"كتلة الآبار بلا {key}.")
 
-    status_counts: dict[str, int] = {}
+    fields = wells.get("pointFields") or []
+    if list(fields) != list(POINT_FIELDS):
+        errors.append(
+            f"كتلة الآبار بترتيب حقول غير معروف: {fields}. المتوقع {list(POINT_FIELDS)}."
+        )
+        return errors
+    tables = wells.get("codeTables") or {}
+    types_table = tables.get("wellTypes") or []
+    statuses_table = tables.get("statuses") or []
+    depth_table = tables.get("depthClasses") or []
+    sources_table = tables.get("statusSources") or []
+    if list(types_table) != list(WELL_TYPES):
+        errors.append("جدول رموز أنواع الآبار غير معروف.")
+    if list(statuses_table) != list(ALL_STATUSES):
+        errors.append("جدول رموز حالات الآبار غير معروف.")
+    if list(depth_table) != list(DEPTH_BINS):
+        errors.append("جدول رموز تبويب العمق غير معروف.")
+    if not sources_table:
+        errors.append("كتلة الآبار بلا جدول مصادر الحالة.")
+
+    status_counts = {status: 0 for status in ALL_STATUSES}
+    type_counts: dict[str, int] = {}
+    depth_counts: dict[str, dict[str, int]] = {}
     resolved = 0
-    seen_ids: set[str] = set()
+    seen: set[tuple[float, float, int]] = set()
     for point in points:
-        identifier = point.get("id")
-        if not isinstance(identifier, str) or not identifier.strip():
-            errors.append("كتلة الآبار فيها نقطة بلا معرّف.")
+        if not isinstance(point, list) or len(point) != len(POINT_FIELDS):
+            errors.append("كتلة الآبار فيها نقطة لا تطابق ترتيب الحقول المعلن.")
             break
-        if identifier in seen_ids:
-            errors.append(f"كتلة الآبار تكرّر المعرّف {identifier}.")
-            break
-        seen_ids.add(identifier)
-        lat, lon = point.get("lat"), point.get("lon")
+        lat, lon, type_i, status_i, depth_i, source_i = point
         if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
             errors.append("كتلة الآبار فيها نقطة بلا إحداثيات صالحة.")
             break
         if not (bbox.get("west", 0) <= lon <= bbox.get("east", 0)
                 and bbox.get("south", 0) <= lat <= bbox.get("north", 0)):
-            errors.append(f"كتلة الآبار فيها نقطة خارج الحدود: {identifier}.")
+            errors.append(f"كتلة الآبار فيها نقطة خارج الحدود: {lat},{lon}.")
             break
-        well_type = point.get("wellType")
-        if well_type not in WELL_TYPES:
-            errors.append(f"كتلة الآبار فيها نوع بئر غير معروف أو فارغ: {identifier} {well_type!r}.")
+        if not (0 <= type_i < len(types_table)):
+            errors.append("كتلة الآبار فيها رمز نوع خارج جدوله.")
             break
-        status = point.get("status")
-        if status not in ALL_STATUSES:
-            errors.append(f"كتلة الآبار فيها حالة غير معروفة أو فارغة: {identifier} {status!r}.")
+        if not (0 <= status_i < len(statuses_table)):
+            errors.append("كتلة الآبار فيها رمز حالة خارج جدوله.")
             break
-        if not isinstance(point.get("statusSource"), str) or not point.get("statusSource").strip():
-            errors.append(f"كتلة الآبار فيها نقطة بلا مصدر للحالة: {identifier}.")
+        if not (-1 <= depth_i < len(depth_table)):
+            errors.append("كتلة الآبار فيها رمز عمق خارج جدوله.")
             break
-        status_counts[status] = status_counts.get(status, 0) + 1
-        if status in resolved_statuses:
-            resolved += 1
+        if not (0 <= source_i < len(sources_table)):
+            errors.append("كتلة الآبار فيها رمز مصدر حالة خارج جدوله.")
+            break
+        # التكرار مسموح ومُعلن: السجل نفسه يحمل صفوفًا متطابقة في الإحداثيات
+        # والنوع والحالة، وهي صفوف منفصلة في المصدر لا خطأ في البناء. تُعدّ
+        # وتُبلَّغ في selection.duplicateRecords بدل أن تُحذف بصمت.
+        seen.add((lat, lon, type_i, status_i, depth_i, source_i))
+        well_type = types_table[type_i]
+        status = statuses_table[status_i]
+        type_counts[well_type] = type_counts.get(well_type, 0) + 1
+        if well_type == "dug":
+            status_counts[status] += 1
+            if status in resolved_statuses:
+                resolved += 1
+        if depth_i >= 0:
+            depth_counts.setdefault(well_type, {name: 0 for name in DEPTH_BINS})
+            depth_counts[well_type][depth_table[depth_i]] += 1
 
-    declared_counts = wells.get("statusCounts") or {}
-    if isinstance(declared_counts, dict) and declared_counts != status_counts:
-        errors.append("كتلة الآبار: عدّ الحالات المعلن لا يطابق نقاطها.")
+    declared = wells.get("statusCounts") or {}
+    if isinstance(declared, dict) and declared != status_counts:
+        errors.append("كتلة الآبار: عدّ الحالات المعلن لا يطابق نقاطها المحفورة.")
+    if isinstance(wells.get("typeCounts"), dict) and wells["typeCounts"] != type_counts:
+        errors.append("كتلة الآبار: عدّ الأنواع المعلن لا يطابق نقاطها.")
     if isinstance(wells.get("resolvedCount"), int) and wells["resolvedCount"] != resolved:
         errors.append("كتلة الآبار: عدد النقاط المحلولة المعلن لا يطابق نقاطها.")
+    by_type = wells.get("byType") or {}
+    for well_type, block in by_type.items():
+        if not isinstance(block, dict):
+            errors.append(f"كتلة الآبار: byType[{well_type}] ليس كتلة.")
+            continue
+        if block.get("count") != type_counts.get(well_type, 0):
+            errors.append(f"كتلة الآبار: عدّ النوع {well_type} لا يطابق نقاطه.")
+        bins = block.get("depthBins") or {}
+        unbinned = block.get("depthUnbinned")
+        if not isinstance(unbinned, int):
+            errors.append(f"كتلة الآبار: النوع {well_type} بلا عدّ نقاط بلا تبويب عمق.")
+        elif sum(bins.values()) + unbinned != block.get("count"):
+            errors.append(f"كتلة الآبار: تبويبات عمق النوع {well_type} لا تجمع إلى عدده.")
+        for name in bins:
+            if name not in DEPTH_BINS:
+                errors.append(f"كتلة الآبار: تبويب عمق غير معروف {name!r}.")
     baseline = payload.get("wellBaseline") or {}
     if isinstance(baseline.get("count"), int) and baseline["count"] != resolved:
         errors.append(

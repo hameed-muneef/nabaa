@@ -217,39 +217,65 @@ export function parsePackage(raw: unknown): LoadResult {
     if (typeof wells.gaps !== 'string' || wells.gaps.trim() === '') {
       errors.push('كتلة الآبار بلا سطر فجوات.');
     }
+    const fields = Array.isArray(wells.pointFields) ? wells.pointFields : [];
+    const expectedFields = ['lat', 'lon', 'wellType', 'status', 'depthClass', 'statusSource'];
+    if (fields.join(',') !== expectedFields.join(',')) {
+      errors.push('كتلة الآبار بترتيب حقول غير معروف.');
+    }
+    const tables = isRecord(wells.codeTables) ? wells.codeTables : null;
+    const types = tables && Array.isArray(tables.wellTypes) ? tables.wellTypes : [];
+    const statuses = tables && Array.isArray(tables.statuses) ? tables.statuses : [];
+    const depths = tables && Array.isArray(tables.depthClasses) ? tables.depthClasses : [];
+    const sources = tables && Array.isArray(tables.statusSources) ? tables.statusSources : [];
+    if (!tables || types.length === 0 || statuses.length === 0 || sources.length === 0) {
+      errors.push('كتلة الآبار بلا جداول رموز صالحة.');
+    }
     let resolved = 0;
+    let duplicates = 0;
+    const seen = new Set<string>();
+    const statusCounts: Record<string, number> = {};
+    const typeCounts: Record<string, number> = {};
     for (const point of points) {
-      if (!isRecord(point) || typeof point.id !== 'string' || point.id === '') {
-        errors.push('كتلة الآبار فيها نقطة بلا معرّف.');
+      if (!Array.isArray(point) || point.length !== expectedFields.length) {
+        errors.push('كتلة الآبار فيها نقطة لا تطابق ترتيب الحقول المعلن.');
         break;
       }
-      const lat = typeof point.lat === 'number' ? point.lat : Number.NaN;
-      const lon = typeof point.lon === 'number' ? point.lon : Number.NaN;
-      const outside =
-        Number.isFinite(lat) &&
-        Number.isFinite(lon) &&
+      const raw = point as number[];
+      const lat = Number(raw[0]);
+      const lon = Number(raw[1]);
+      const typeIndex = Number(raw[2]);
+      const statusIndex = Number(raw[3]);
+      const depthIndex = Number(raw[4]);
+      const sourceIndex = Number(raw[5]);
+      const inside =
         typeof bbox?.south === 'number' &&
         typeof bbox?.north === 'number' &&
         typeof bbox?.west === 'number' &&
         typeof bbox?.east === 'number' &&
-        (lat < bbox.south || lat > bbox.north || lon < bbox.west || lon > bbox.east);
-      if (Number.isNaN(lat) || Number.isNaN(lon) || outside) {
-        errors.push(`كتلة الآبار فيها نقطة خارج الحدود: ${point.id}.`);
+        lat >= bbox.south && lat <= bbox.north && lon >= bbox.west && lon <= bbox.east;
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || !inside) {
+        errors.push(`كتلة الآبار فيها نقطة خارج الحدود: ${lat},${lon}.`);
         break;
       }
-      if (typeof point.wellType !== 'string' || point.wellType === '') {
-        errors.push(`كتلة الآبار فيها نوع بئر فارغ: ${point.id}.`);
+      if (
+        !Number.isInteger(typeIndex) || typeIndex < 0 || typeIndex >= types.length ||
+        !Number.isInteger(statusIndex) || statusIndex < 0 || statusIndex >= statuses.length ||
+        !Number.isInteger(depthIndex) || depthIndex < -1 || depthIndex >= depths.length ||
+        !Number.isInteger(sourceIndex) || sourceIndex < 0 || sourceIndex >= sources.length
+      ) {
+        errors.push(`كتلة الآبار فيها رمز خارج جدوله: ${lat},${lon}.`);
         break;
       }
-      if (typeof point.status !== 'string' || point.status === '') {
-        errors.push(`كتلة الآبار فيها حالة فارغة: ${point.id}.`);
-        break;
+      const key = `${lat},${lon},${typeIndex},${statusIndex},${depthIndex},${sourceIndex}`;
+      if (seen.has(key)) duplicates += 1;
+      seen.add(key);
+      const type = types[typeIndex] as string;
+      typeCounts[type] = (typeCounts[type] ?? 0) + 1;
+      if (type === 'dug') {
+        const status = statuses[statusIndex] as string;
+        statusCounts[status] = (statusCounts[status] ?? 0) + 1;
+        if (resolvedStatuses.includes(status as never)) resolved += 1;
       }
-      if (typeof point.statusSource !== 'string' || point.statusSource === '') {
-        errors.push(`كتلة الآبار فيها نقطة بلا مصدر للحالة: ${point.id}.`);
-        break;
-      }
-      if (resolvedStatuses.includes(point.status)) resolved += 1;
     }
     if (typeof wells.resolvedCount === 'number' && wells.resolvedCount !== resolved) {
       errors.push('كتلة الآبار: عدد النقاط المحلولة المعلن لا يطابق نقاطها.');
@@ -257,6 +283,44 @@ export function parsePackage(raw: unknown): LoadResult {
     if (wellBaseline && wells.resolvedCount !== wellBaseline.count) {
       errors.push('سجل الآبار لا يساوي عدد النقاط المحلولة في الكتلة.');
     }
+    const declared = isRecord(wells.statusCounts) ? wells.statusCounts : null;
+    if (declared) {
+      for (const status of statuses) {
+        if ((declared[status] ?? 0) !== (statusCounts[status] ?? 0)) {
+          errors.push(`كتلة الآبار: عدّ الحالة ${status} لا يطابق نقاطها.`);
+          break;
+        }
+      }
+    }
+    const declaredTypes = isRecord(wells.typeCounts) ? wells.typeCounts : null;
+    if (declaredTypes) {
+      for (const type of types) {
+        if ((declaredTypes[type] ?? 0) !== (typeCounts[type] ?? 0)) {
+          errors.push(`كتلة الآبار: عدّ النوع ${type} لا يطابق نقاطه.`);
+          break;
+        }
+      }
+    }
+    const byType = isRecord(wells.byType) ? wells.byType : null;
+    if (!byType) {
+      errors.push('كتلة الآبار بلا تفصيل حسب النوع.');
+    } else {
+      for (const type of types) {
+        const block = byType[type];
+        if (!isRecord(block)) continue;
+        if (block.count !== (typeCounts[type] ?? 0)) {
+          errors.push(`كتلة الآبار: عدّ النوع ${type} لا يطابق نقاطه.`);
+          break;
+        }
+        const bins = isRecord(block.depthBins) ? block.depthBins : {};
+        const binTotal = Object.values(bins).reduce<number>((sum, value) => sum + (typeof value === 'number' ? value : 0), 0);
+        if (binTotal + (typeof block.depthUnbinned === 'number' ? block.depthUnbinned : 0) !== block.count) {
+          errors.push(`كتلة الآبار: تبويبات عمق النوع ${type} لا تجمع إلى عدده.`);
+          break;
+        }
+      }
+    }
+    void duplicates;
   }
 
   const score = isRecord(p.score) ? p.score : null;
