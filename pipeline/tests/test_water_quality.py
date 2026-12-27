@@ -65,9 +65,31 @@ def test_a_well_without_readings_does_not_appear() -> None:
     assert result["droppedNoEc"] == 1
 
 
+def test_a_well_on_one_value_is_dropped_and_declared() -> None:
+    # بئر بقراءتين متطابقتين ليس قياسًا: يُسقط ويُعدّ، ولا يُوزن مرتين.
+    result = aggregate([row("1", "25/11/2007", 6000), row("1", "1/01/2009", 6000)])
+    assert result["wells"] == []
+    assert result["readings"] == []
+    assert result["constant"] == {"wells": 1, "readings": 2, "values": [6000], "ids": ["1"]}
+
+
+def test_a_well_that_moves_is_kept() -> None:
+    result = aggregate([row("1", "25/11/2007", 6000), row("1", "1/01/2009", 5900)])
+    assert len(result["wells"]) == 1
+    assert result["constant"]["wells"] == 0
+
+
+def test_a_single_reading_is_not_called_constant() -> None:
+    result = aggregate([row("1", "25/11/2007", 6000)])
+    assert len(result["wells"]) == 1
+    assert result["constant"]["wells"] == 0
+
+
 def test_encoded_file_carries_one_well_and_its_reading() -> None:
     payload = encode(aggregate([row("7", "25/11/2007", 1200)]))
     assert payload["limits"]["wellCount"] == 1
     assert payload["limits"]["readingCount"] == 1
     assert payload["readingFields"] == ["wellIndex", "ec", "yearOffset1900"]
-    assert payload["dropped"] == {"noEc": 0, "noYear": 0}
+    assert payload["dropped"]["noEc"] == 0
+    assert payload["dropped"]["noYear"] == 0
+    assert payload["dropped"]["constantWells"]["wells"] == 0

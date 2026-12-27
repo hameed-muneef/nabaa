@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   loadWaterQuality,
+  nearestMonitoredWellM,
   salinityNearby,
   WATER_QUALITY_URL,
   type WaterQualityFile,
@@ -26,10 +27,33 @@ function median(values: number[]): number {
 }
 
 describe('national water quality file', () => {
-  it('carries 42,581 monitored wells and 55,867 EC readings', () => {
-    expect(FILE.limits.wellCount).toBe(42_581);
-    expect(FILE.limits.readingCount).toBe(55_867);
-    expect(data.lon.length).toBe(42_581);
+  it('carries 42,577 monitored wells and 55,147 EC readings', () => {
+    expect(FILE.limits.wellCount).toBe(42_577);
+    expect(FILE.limits.readingCount).toBe(55_147);
+    expect(data.lon.length).toBe(42_577);
+    // كل صفوف الطبقة تُحسب: المشحون + الثابت المسقَط + بلا توصيل.
+    expect(
+      FILE.limits.readingCount + FILE.dropped.constantWells.readings + FILE.dropped.noEc,
+    ).toBe(140_419);
+  });
+
+  it('declares the constant wells it dropped instead of letting them weigh', () => {
+    const constant = FILE.dropped.constantWells;
+    expect(constant.wells).toBe(4);
+    expect(constant.readings).toBe(720);
+    expect(constant.values).toEqual([1055, 5080, 6000]);
+    expect(constant.ids).toContain('TUB_C001');
+  });
+
+  it('flags the four governorates the network never entered', () => {
+    const flags = FILE.governorates;
+    expect(flags.source).toContain('geoBoundaries ADM1');
+    expect(flags.items.length).toBe(22);
+    const empty = flags.items.filter((item) => !item.hasSites).map((item) => item.name);
+    expect(empty.sort()).toEqual(['Al Mahrah Governorate', 'Hajjah Governorate', 'Shabwah Governorate', 'Socotra']);
+    const marib = flags.items.find((item) => item.name === "Ma'rib Governorate");
+    expect(marib?.hasSites).toBe(true);
+    expect(flags.outside).toBe(34);
   });
 
   it('names the card statistic and what it is not', () => {
@@ -45,7 +69,7 @@ describe('national water quality file', () => {
 
   it('carries the 2005 baseline and the recent count in its limits', () => {
     expect(FILE.limits.medianReadingYear).toBe(2005);
-    expect(FILE.limits.recentWellCount).toBe(1_314);
+    expect(FILE.limits.recentWellCount).toBe(1_313);
   });
 
   it('returns a per-well median and its year inside a dense circle', () => {
@@ -149,5 +173,35 @@ describe('national water quality file', () => {
     const config = read(new URL('../../vite.config.ts', import.meta.url), 'utf8');
     expect(config).not.toMatch(/globPatterns:[^\n]*data\//);
     expect(config).toMatch(/urlPattern: \/\\\/data\\\/national-water-quality\\\.nwq\\\.json\$\//);
+  });
+
+  it('gives a distance to the nearest site where the circle is empty', () => {
+    // حجة: لا موقع داخل 10 كم، فالاتجاه رقم لا جدار.
+    expect(salinityNearby(data, { lat: 15.7, lon: 43.6 }, 10_000)).toBeNull();
+    const nearest = nearestMonitoredWellM(data, { lat: 15.7, lon: 43.6 }, 200_000);
+    expect(nearest).not.toBeNull();
+    if (nearest === null) return;
+    expect(nearest).toBeGreaterThan(10_000);
+    expect(nearest).toBeLessThanOrEqual(200_000);
+
+    // ويطابق مسحًا كاملًا، وإلا صار الرقم رقم فهرسة لا رقم مسافة.
+    for (const point of [
+      { lat: 15.7, lon: 43.6 },
+      { lat: 14.8, lon: 42.95 },
+      { lat: 15.35, lon: 44.2 },
+      { lat: 13.58, lon: 44.02 },
+      { lat: 17.0, lon: 43.5 },
+      { lat: 12.5, lon: 53.9 },
+    ]) {
+      const cosLat = Math.cos((point.lat * Math.PI) / 180);
+      let brute = Number.POSITIVE_INFINITY;
+      for (let well = 0; well < data.lon.length; well += 1) {
+        const dy = (data.lat[well]! / 1e5 - point.lat) * 111_320;
+        const dx = (data.lon[well]! / 1e5 - point.lon) * 111_320 * cosLat;
+        brute = Math.min(brute, Math.hypot(dx, dy));
+      }
+      // سقطرى: 648 كم. البحث لا يتوقّف مبكرًا حين لا يجد قريبًا.
+      expect(nearestMonitoredWellM(data, point)).toBe(Math.round(brute));
+    }
   });
 });

@@ -30,7 +30,26 @@ export interface WaterQualityFile {
     readonly recentReadingShare: number | null;
     readonly coverageNote: string;
   };
-  readonly dropped: { readonly noEc: number; readonly noYear: number };
+  readonly dropped: {
+    readonly noEc: number;
+    readonly noYear: number;
+    readonly constantWells: {
+      readonly wells: number;
+      readonly readings: number;
+      readonly values: readonly number[];
+      readonly ids: readonly string[];
+    };
+  };
+  readonly governorates: {
+    readonly source: string;
+    readonly items: readonly {
+      readonly name: string;
+      readonly hasSites: boolean;
+      readonly wells: number;
+    }[];
+    readonly outside: number;
+    readonly note: string;
+  };
   readonly arrays: {
     readonly lonE5: string;
     readonly latE5: string;
@@ -236,4 +255,45 @@ export async function fetchWaterQuality(
   } catch {
     return { ok: false, error: 'ملف الملوحة غير مقروء.' };
   }
+}
+
+/**
+ * أقرب موقع رصد، بالأمتار، حين لا يقع في الدائرة موقع.
+ *
+ * الغياب يحتاج اتجاهًا لا جدارًا: «وأقرب موقع رصد على ١٢ كم» تقول للقارئ أين
+ * ينظر، ولا تحمل رقم ملوحة فلا تُقرأ كقول عن الماء تحت قدميه. والبحث يتوسّع
+ * في دلاء 0.05° حتى يجد، ويتوقّف حين يصير ما بقي أبعد مما وجد.
+ */
+export function nearestMonitoredWellM(
+  data: LoadedWaterQuality,
+  point: { lat: number; lon: number },
+  maxM = 800_000,
+): number | null {
+  const cosLat = Math.cos((point.lat * Math.PI) / 180);
+  const bucketM = BUCKET_DEG * 111.32 * 1000;
+  const maxRing = Math.ceil(maxM / bucketM) + 1;
+  const latCell = Math.floor(point.lat / BUCKET_DEG);
+  const lonCell = Math.floor(point.lon / BUCKET_DEG);
+  let best = Number.POSITIVE_INFINITY;
+
+  for (let ring = 0; ring <= maxRing; ring += 1) {
+    for (let row = latCell - ring; row <= latCell + ring; row += 1) {
+      for (let col = lonCell - ring; col <= lonCell + ring; col += 1) {
+        const onEdge = Math.abs(row - latCell) === ring || Math.abs(col - lonCell) === ring;
+        if (!onEdge) continue;
+        const bucket = data.buckets.get(`${row},${col}`);
+        if (!bucket) continue;
+        for (const well of bucket) {
+          const dy = (data.lat[well]! / 1e5 - point.lat) * 111_320;
+          const dx = (data.lon[well]! / 1e5 - point.lon) * 111_320 * cosLat;
+          const distance = Math.hypot(dx, dy);
+          if (distance < best) best = distance;
+        }
+      }
+    }
+    // ما تبقى من الدلاء أبعد من ring دلاء، فإذا وجدنا أقرب من ذلك فلا داعي للتوسّع.
+    if (best <= ring * bucketM) break;
+  }
+
+  return best <= maxM ? Math.round(best) : null;
 }

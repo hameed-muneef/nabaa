@@ -35,12 +35,29 @@ def test_manifest_matches_the_shipped_bytes() -> None:
 def test_counts_are_what_was_measured() -> None:
     payload, _manifest, _raw = load()
     limits = payload["limits"]
-    assert limits["wellCount"] == 42_581
-    assert limits["readingCount"] == 55_867
+    assert limits["wellCount"] == 42_577
+    assert limits["readingCount"] == 55_147
     assert limits["medianReadingYear"] == 2005
-    assert limits["recentWellCount"] == 1_314
-    # 55,867 قراءة + 84,552 صفًّا بلا توصيل = كل صفوف الطبقة.
-    assert limits["readingCount"] + payload["dropped"]["noEc"] == 140_419
+    assert limits["recentWellCount"] == 1_313
+    # المشحون + الثابت المسقَط + بلا توصيل = كل صفوف الطبقة الـ140,419.
+    constant = payload["dropped"]["constantWells"]
+    assert constant["wells"] == 4 and constant["readings"] == 720
+    assert limits["readingCount"] + constant["readings"] + payload["dropped"]["noEc"] == 140_419
+
+
+def test_the_four_governorates_the_network_never_entered_are_flagged() -> None:
+    payload, _manifest, _raw = load()
+    flags = payload["governorates"]
+    assert "geoBoundaries ADM1" in flags["source"]
+    empty = sorted(item["name"] for item in flags["items"] if not item["hasSites"])
+    assert empty == [
+        "Al Mahrah Governorate",
+        "Hajjah Governorate",
+        "Shabwah Governorate",
+        "Socotra",
+    ]
+    assert len(flags["items"]) == 22
+    assert flags["outside"] == 34
 
 
 def test_the_statistic_is_named_and_says_what_it_is_not() -> None:

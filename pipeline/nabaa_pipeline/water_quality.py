@@ -19,6 +19,9 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+from .boundaries import SOURCE as BOUNDARY_SOURCE
+from .boundaries import governorate, load_boundaries
+
 LAYER = (
     "https://services2.ec2.arcgis.com/gmEC1e2ecZnyynki/arcgis/rest/services/"
     "YEM_NWRMIS_WQ/FeatureServer/0/query"
@@ -125,7 +128,21 @@ def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
         well["readings"].append((int(round(ec)), year))
         readings.append((well["index"], int(round(ec)), year))
 
-    ordered = sorted(wells.values(), key=lambda item: item["index"])
+    # حارس الثبات: بئر بأكثر من قراءة وقيمة واحدة لكل قراءاته ليس قياسًا، بل
+    # مجسّ يقرأ قيمة ثابتة أو إدخال افتراضي مرة واحدة. يُسقط ويُعلن، لا يُوزن.
+    kept: dict[str, dict[str, Any]] = {}
+    constant: list[tuple[str, int, int]] = []
+    for key, well in wells.items():
+        values = {ec for ec, _ in well["readings"]}
+        if len(well["readings"]) > 1 and len(values) == 1:
+            constant.append((key, next(iter(values)), len(well["readings"])))
+            continue
+        well["index"] = len(kept)
+        kept[key] = well
+    readings = [
+        (well["index"], ec, year) for well in kept.values() for ec, year in well["readings"]
+    ]
+    ordered = sorted(kept.values(), key=lambda item: item["index"])
     years = sorted(year for _, _, year in readings)
     median_year = years[len(years) // 2] if years else None
     return {
@@ -134,10 +151,48 @@ def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "droppedNoYear": dropped_no_year,
         "droppedNoEc": dropped_no_ec,
         "medianYear": median_year,
+        "constant": {
+            "wells": len(constant),
+            "readings": sum(count for _, _, count in constant),
+            "values": sorted({value for _, value, _ in constant}),
+            "ids": sorted(key for key, _, _ in constant),
+        },
     }
 
 
-def encode(aggregate_result: dict[str, Any]) -> dict[str, Any]:
+def governorate_flags(wells: list[dict[str, Any]], parts: list) -> dict[str, Any]:
+    """علم لكل محافظة: هل دخلتها الشبكة أصلًا؟
+
+    الغياب غيابان: دائرة فارغة في محافظة تعمل فيها الشبكة ثغرة مكانية، ودائرة
+    فارغة في محافظة لم تدخلها الشبكة أصلًا ثغرة في السجل كله. والعلم يفصل بينهما.
+    """
+    counts: dict[str, int] = {}
+    names: list[str] = []
+    for name, *_rest in parts:
+        if name not in names:
+            names.append(name)
+    outside = 0
+    for well in wells:
+        found = governorate(parts, well["lat"], well["lon"])
+        if found is None:
+            outside += 1
+        else:
+            counts[found] = counts.get(found, 0) + 1
+    return {
+        "source": BOUNDARY_SOURCE,
+        "items": [
+            {"name": name, "hasSites": counts.get(name, 0) > 0, "wells": counts.get(name, 0)}
+            for name in names
+        ],
+        "outside": outside,
+        "note": (
+            "الاسم كما تكتبه geoBoundaries، وفيه صنعاء مدينة مفصولة عن محافظة صنعاء. "
+            "على التطبيق أن يطابق تسميته لهذه الأسماء، وإلا صار العلم بلا معنى."
+        ),
+    }
+
+
+def encode(aggregate_result: dict[str, Any], parts: list | None = None) -> dict[str, Any]:
     wells = aggregate_result["wells"]
     readings = aggregate_result["readings"]
     if len(wells) > 65_535:
@@ -200,13 +255,15 @@ def encode(aggregate_result: dict[str, Any]) -> dict[str, Any]:
             "wellCount": len(wells),
             "recentReadingShare": round(len(recent_years) / len(years), 4) if years else None,
             "coverageNote": (
-                "الشبكة غربية ووسطى لا وطنية: الحديدة وحدها تحمل 44% من المواقع، "
-                "ولا مواقع في حجة وشبوة والمهرة وسقطرى."
+                "الشبكة غربية ووسطى لا وطنية: الحديدة وحدها تحمل 44% من مواقع "
+                "الشبكة و48% من الآبار ذات قراءة، ولا مواقع في حجة وشبوة والمهرة "
+                "وسقطرى."
             ),
         },
         "dropped": {
             "noEc": aggregate_result["droppedNoEc"],
             "noYear": aggregate_result["droppedNoYear"],
+            "constantWells": aggregate_result["constant"],
         },
         "arrays": {
             "lonE5": base64.b64encode(lon_bytes).decode("ascii"),
@@ -214,13 +271,18 @@ def encode(aggregate_result: dict[str, Any]) -> dict[str, Any]:
             "readingCount": base64.b64encode(count_bytes).decode("ascii"),
             "readings": base64.b64encode(reading_bytes).decode("ascii"),
         },
+        "governorates": governorate_flags(wells, parts) if parts else None,
         "readingFields": ["wellIndex", "ec", "yearOffset1900"],
     }
 
 
-def build(path: str, rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def build(
+    path: str,
+    rows: list[dict[str, Any]] | None = None,
+    boundaries_path: str | None = None,
+) -> dict[str, Any]:
     rows = rows if rows is not None else fetch_rows()
-    payload = encode(aggregate(rows))
+    payload = encode(aggregate(rows), load_boundaries(boundaries_path))
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, ensure_ascii=False, separators=(",", ":"))
     return payload

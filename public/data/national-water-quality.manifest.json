@@ -2,23 +2,38 @@
   "manifest_note": "مولَّد من الملف. لا تُحرّره بيد: كل رقم فيه يُقرأ من الملف أو يُحسب من بايتاته.",
   "file": "national-water-quality.nwq.json",
   "schemaVersion": 1,
-  "bytes": 943544,
-  "checksum": "84fbaa5505c6afe37485dd9d788a70e3d822ccc1421e4393f169e77d66b2c0a2",
+  "bytes": 940441,
+  "checksum": "b305050aa59b3c0d903b73f074f4647366f564ef2c88d7eeb57d77ba9484051c",
   "source": "NWRMIS water-quality layer (YEM_NWRMIS_WQ), public ArcGIS feature service",
   "unit": "microsiemens per centimetre",
   "statistic": "وسيط وسائط الآبار: لكل بئر مراقبة وسيطه هو، ثم وسيط تلك الوسائط. لا وسيط كل القراءات المجمّعة",
   "counts": {
     "medianReadingYear": 2005,
     "recentYearThreshold": 2010,
-    "recentWellCount": 1314,
-    "readingCount": 55867,
-    "wellCount": 42581,
-    "recentReadingShare": 0.0297,
-    "coverageNote": "الشبكة غربية ووسطى لا وطنية: الحديدة وحدها تحمل 44% من المواقع، ولا مواقع في حجة وشبوة والمهرة وسقطرى."
+    "recentWellCount": 1313,
+    "readingCount": 55147,
+    "wellCount": 42577,
+    "recentReadingShare": 0.03,
+    "coverageNote": "الشبكة غربية ووسطى لا وطنية: الحديدة وحدها تحمل 44% من مواقع الشبكة و48% من الآبار ذات قراءة، ولا مواقع في حجة وشبوة والمهرة وسقطرى."
   },
   "dropped": {
     "noEc": 84552,
-    "noYear": 0
+    "noYear": 0,
+    "constantWells": {
+      "wells": 4,
+      "readings": 720,
+      "values": [
+        1055,
+        5080,
+        6000
+      ],
+      "ids": [
+        "236",
+        "7012",
+        "TUB_C001",
+        "TUB_C500"
+      ]
+    }
   },
   "notes": {
     "boundaries": "أي رقم محافظة في هذا الملف أو في وثيقة مشتقة منه يستخدم geoBoundaries ADM1 (2017). مجموعة OCHA ADM1 توزّع الآبار على المحافظات توزيعًا مختلفًا (تعز مثلًا تحمل عددًا مختلفًا من الآبار في المجموعتين)، و34 بئرًا تقع خارج الحدود الإحدى والعشرين. التطبيق لا يطبع اسم محافظة بجانب أي رقم.",
